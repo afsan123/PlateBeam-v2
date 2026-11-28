@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CurrencyCode } from "@/lib/types";
 import type { SyncStatus } from "@/lib/sync/types";
 import { useLocale } from "@/lib/i18n/locale-context";
+import {
+  isSoundEnabled,
+  setSoundEnabled,
+  unlockAndEnableSound,
+} from "@/lib/audio/chimes";
 import {
   Bell,
   ChefHat,
@@ -15,6 +21,8 @@ import {
   RefreshCw,
   ShieldCheck,
   UtensilsCrossed,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 interface TopRailProps {
@@ -43,6 +51,21 @@ export function TopRail({
   const pathname = usePathname();
   const router = useRouter();
   const { locale, toggleLocale, t } = useLocale();
+  const [soundOn, setSoundOn] = useState(false);
+
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+  }, []);
+
+  const handleToggleSound = async () => {
+    if (soundOn) {
+      setSoundEnabled(false);
+      setSoundOn(false);
+    } else {
+      const ok = await unlockAndEnableSound();
+      setSoundOn(ok);
+    }
+  };
   const isProtectedSurface =
     pathname?.startsWith("/staff") ||
     pathname?.startsWith("/kitchen") ||
@@ -156,6 +179,22 @@ export function TopRail({
         </nav>
 
         <div className="flex items-center gap-2">
+          {isProtectedSurface && (
+            <button
+              type="button"
+              onClick={() => void handleToggleSound()}
+              aria-label={soundOn ? "Mute sound alerts" : "Enable sound alerts"}
+              title={soundOn ? "Sound alerts enabled" : "Click to enable sound alerts"}
+              className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                soundOn
+                  ? "border-[#B47B2B] bg-[#B47B2B] text-[#1E1916]"
+                  : "border-[#3E342D] bg-[#2C2520] text-[#E5D7C4] hover:border-[#B47B2B]"
+              }`}
+            >
+              {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{soundOn ? "Sound ON" : "Sound"}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleLocale}

@@ -28,8 +28,13 @@ import { TopRail } from "@/components/TopRail";
 import { StatusBadge } from "@/components/StatusBadge";
 import { StaffOrderModal } from "@/components/StaffOrderModal";
 import { PosTerminalBar } from "@/components/PosTerminalBar";
+import { ThermalReceiptDialog } from "@/components/ThermalReceiptDialog";
+import { playChime } from "@/lib/audio/chimes";
+import {
+  calculateBillBreakdown,
+  formatMoney,
+} from "@/lib/seed-data";
 import { computeSessionTotalBdt, usePlateBeamStore } from "@/lib/store";
-import { formatMoney } from "@/lib/seed-data";
 import { useLocale } from "@/lib/i18n/locale-context";
 import type { PaymentMethod, StaffRole } from "@/lib/types";
 
@@ -80,6 +85,7 @@ export default function StaffDashboardPage() {
   const [filter, setFilter] = useState<FilterTab>("all");
   const [orderModalTable, setOrderModalTable] = useState<number | null>(null);
   const [billChoiceTable, setBillChoiceTable] = useState<number | null>(null);
+  const [receiptTable, setReceiptTable] = useState<number | null>(null);
   const [mfsTrxMap, setMfsTrxMap] = useState<Record<string, string>>({});
 
   const [mergeTarget, setMergeTarget] = useState<Record<number, string>>({});
@@ -163,6 +169,23 @@ export default function StaffDashboardPage() {
       ),
     [state.orders]
   );
+
+  const prevAlertsRef = useRef<{ calls: number; ready: number; pay: number } | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    const readyOnly = state.orders.filter((o) => o.status === "ready").length;
+    const cur = {
+      calls: activeCalls.length,
+      ready: readyOnly,
+      pay: pendingPayments.length,
+    };
+    if (prevAlertsRef.current) {
+      if (cur.calls > prevAlertsRef.current.calls) playChime("alert");
+      else if (cur.ready > prevAlertsRef.current.ready) playChime("ready");
+      else if (cur.pay > prevAlertsRef.current.pay) playChime("cash");
+    }
+    prevAlertsRef.current = cur;
+  }, [hydrated, activeCalls.length, pendingPayments.length, state.orders]);
 
   const dirtyTables = useMemo(
     () =>
@@ -628,7 +651,7 @@ export default function StaffDashboardPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => window.print()}
+                              onClick={() => setReceiptTable(pay.tableNumber)}
                               className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#DFD5C5] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E1916] hover:border-[#B47B2B]"
                             >
                               <Printer className="h-3.5 w-3.5" />
@@ -1107,6 +1130,18 @@ export default function StaffDashboardPage() {
                           </Link>
                         </div>
 
+                        {/* Mark Table Clean / Reset to Available */}
+                        {tbl.status !== "available" && (
+                          <button
+                            type="button"
+                            onClick={() => resetTable(tbl.tableNumber)}
+                            className="inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#1B7F4E] bg-[#ECFDF5] px-2.5 py-1 text-xs font-bold text-[#1B7F4E] hover:bg-[#D1FAE5]"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            {t.staff.actions.markCleanReady}
+                          </button>
+                        )}
+
                         {/* Transfer Table to Another Waiter */}
                         {tbl.status !== "available" && (
                           <button
@@ -1415,6 +1450,30 @@ export default function StaffDashboardPage() {
           </div>
         )}
       </dialog>
+
+      {receiptTable !== null && (() => {
+        const tbl = state.tables.find((x) => x.tableNumber === receiptTable);
+        const tblOrders = state.orders.filter((o) => o.tableNumber === receiptTable);
+        const tblPayments = state.payments.filter((p) => p.tableNumber === receiptTable);
+        const sub = tblOrders.reduce((s, o) => s + o.totalBdt, 0);
+        const brk = calculateBillBreakdown(sub, state.settings, 0, 0);
+        return (
+          <ThermalReceiptDialog
+            open={true}
+            onClose={() => setReceiptTable(null)}
+            mode="receipt"
+            tableLabel={tbl?.label ?? `Table ${String(receiptTable).padStart(2, "0")}`}
+            settings={state.settings}
+            orders={tblOrders}
+            payments={tblPayments}
+            subtotalBdt={brk.subtotalBdt}
+            vatBdt={brk.vatBdt}
+            serviceChargeBdt={brk.serviceChargeBdt}
+            tipBdt={brk.tipBdt}
+            totalBdt={brk.totalBdt}
+          />
+        );
+      })()}
     </div>
   );
 }

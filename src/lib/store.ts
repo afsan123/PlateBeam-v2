@@ -2478,6 +2478,10 @@ export function usePlateBeamStore() {
           nextStatus === "available"
             ? prev.payments.filter((p) => p.tableNumber !== tableNumber)
             : prev.payments;
+        const groupCart =
+          nextStatus === "available"
+            ? prev.groupCart.filter((c) => c.tableNumber !== tableNumber)
+            : prev.groupCart;
 
         const { logs } = appendAudit(prev.auditLogs, {
           actorName,
@@ -2489,7 +2493,7 @@ export function usePlateBeamStore() {
           note: `Table ${tableNumber} -> ${nextStatus}`,
         });
 
-        return { ...prev, tables, sessions, orders, waiterCalls, payments, auditLogs: logs };
+        return { ...prev, tables, sessions, orders, waiterCalls, payments, groupCart, auditLogs: logs };
       });
 
       const packets: Array<Omit<SyncPacket, "sequence" | "attempts" | "status" | "createdAt">> = [];
@@ -2511,6 +2515,16 @@ export function usePlateBeamStore() {
           operation: "update",
           match: { id: closedSessionId },
           payload: { status: "closed", closed_at: now },
+        });
+      }
+      if (nextStatus === "available") {
+        packets.push({
+          id: uid(),
+          entityType: "group_cart_items",
+          entityId: `clear-${tableNumber}`,
+          operation: "delete",
+          match: { table_number: tableNumber },
+          payload: {},
         });
       }
       enqueueAndFlush(packets);

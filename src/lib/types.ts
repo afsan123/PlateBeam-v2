@@ -124,6 +124,7 @@ export interface MenuItem {
   category: "Starters" | "Mains" | "Grills" | "Beverages" | "Desserts";
   priceBdt: number;
   promoPriceBdt?: number | null;
+  imageUrl?: string | null;
   prepMinutes: number;
   available: boolean;
   isVeg?: boolean;

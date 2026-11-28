@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <rect width="240" height="240" fill="#F1EAE0"/>
+  <circle cx="120" cy="120" r="88" fill="#FAF7F2" stroke="#DED4C6" stroke-width="3"/>
+  <circle cx="120" cy="120" r="64" fill="none" stroke="#8C5C1A" stroke-width="2" stroke-dasharray="6 4"/>
+  <circle cx="120" cy="108" r="34" fill="#8C5C1A" opacity="0.16"/>
+  <circle cx="120" cy="108" r="22" fill="#1E1916" opacity="0.22"/>
+  <path d="M98 108 Q120 86 142 108 Q120 128 98 108Z" fill="#8C5C1A" opacity="0.85"/>
+  <text x="120" y="168" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="700" letter-spacing="1.2" fill="#1E1916">SMOKED BRISKET</text>
+</svg>

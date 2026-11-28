@@ -806,21 +806,30 @@ export function CustomerTablePortal({
                 {/* Chef's Deal Upsell Strip */}
                 {promoDealItem && !isBillLocked && (
                   <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-[#B47B2B] bg-[#FEF3C7]/60 p-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#8C5C1A]">
-                        <Sparkles className="h-3.5 w-3.5" />
-                        <span>{t.customer.chefsDeal}</span>
-                      </div>
-                      <div className="mt-0.5 truncate text-sm font-bold text-[#1E1916]">
-                        {promoDealItem.name}
-                      </div>
-                      <div className="flex items-center gap-2 font-mono-tabular text-xs">
-                        <span className="font-bold text-[#2D6A4F]">
-                          {formatMoney(promoDealItem.promoPriceBdt ?? promoDealItem.priceBdt, state.settings.currency)}
-                        </span>
-                        <span className="text-[#5C5046] line-through">
-                          {formatMoney(promoDealItem.priceBdt, state.settings.currency)}
-                        </span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      {promoDealItem.imageUrl && (
+                        <img
+                          src={promoDealItem.imageUrl}
+                          alt={promoDealItem.name}
+                          className="h-14 w-14 shrink-0 rounded-md border border-[#DED4C6] object-cover"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#8C5C1A]">
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>{t.customer.chefsDeal}</span>
+                        </div>
+                        <div className="mt-0.5 truncate text-sm font-bold text-[#1E1916]">
+                          {promoDealItem.name}
+                        </div>
+                        <div className="flex items-center gap-2 font-mono-tabular text-xs">
+                          <span className="font-bold text-[#2D6A4F]">
+                            {formatMoney(promoDealItem.promoPriceBdt ?? promoDealItem.priceBdt, state.settings.currency)}
+                          </span>
+                          <span className="text-[#5C5046] line-through">
+                            {formatMoney(promoDealItem.priceBdt, state.settings.currency)}
+                          </span>
+                        </div>
                       </div>
                     </div>
                     <button
@@ -855,49 +864,59 @@ export function CustomerTablePortal({
                           }`}
                         >
                           <div className="pb-menu-card-layout">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span
-                                  aria-label={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
-                                  className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border ${
-                                    item.isVeg ? "border-[#2D6A4F]" : "border-[#B91C1C]"
-                                  }`}
-                                >
+                            <div className="flex min-w-0 flex-1 items-start gap-3">
+                              {item.imageUrl && (
+                                <img
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  loading="lazy"
+                                  className="h-20 w-20 shrink-0 rounded-md border border-[#DED4C6] object-cover"
+                                />
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <span
-                                    className={`h-1.5 w-1.5 rounded-full ${
-                                      item.isVeg ? "bg-[#2D6A4F]" : "bg-[#B91C1C]"
+                                    aria-label={item.isVeg ? "Vegetarian" : "Non-Vegetarian"}
+                                    className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border ${
+                                      item.isVeg ? "border-[#2D6A4F]" : "border-[#B91C1C]"
                                     }`}
-                                  />
-                                </span>
-                                <h2 className="text-base font-bold text-[#1E1916]">{item.name}</h2>
-                                {!item.available && (
-                                  <span className="rounded bg-[#991B1B] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
-                                    {t.customer.soldOut86}
+                                  >
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full ${
+                                        item.isVeg ? "bg-[#2D6A4F]" : "bg-[#B91C1C]"
+                                      }`}
+                                    />
                                   </span>
-                                )}
-                              </div>
-                              <p className="mt-1 text-xs text-[#5C5046]">{item.description}</p>
-                              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#5C5046]">
-                                <span className="font-mono-tabular text-sm font-bold text-[#1E1916]">
-                                  {formatMoney(effectivePrice, state.settings.currency)}
-                                </span>
-                                {hasPromo && (
-                                  <span className="font-mono-tabular line-through opacity-70">
-                                    {formatMoney(item.priceBdt, state.settings.currency)}
+                                  <h2 className="text-base font-bold text-[#1E1916]">{item.name}</h2>
+                                  {!item.available && (
+                                    <span className="rounded bg-[#991B1B] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                                      {t.customer.soldOut86}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-xs text-[#5C5046]">{item.description}</p>
+                                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[#5C5046]">
+                                  <span className="font-mono-tabular text-sm font-bold text-[#1E1916]">
+                                    {formatMoney(effectivePrice, state.settings.currency)}
                                   </span>
-                                )}
-                                <span className="font-mono-tabular">· ~{item.prepMinutes}m</span>
-                                {item.spiceLevel && item.spiceLevel !== "mild" && (
-                                  <span className="inline-flex items-center gap-0.5 rounded bg-[#F1EAE0] px-1.5 py-0.5 font-medium text-[#8C5C1A]">
-                                    <Flame className="h-3 w-3" />
-                                    {item.spiceLevel}
-                                  </span>
-                                )}
-                                {item.allergenTags.length > 0 && (
-                                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-medium text-[#92400E]">
-                                    Contains: {item.allergenTags.join(", ")}
-                                  </span>
-                                )}
+                                  {hasPromo && (
+                                    <span className="font-mono-tabular line-through opacity-70">
+                                      {formatMoney(item.priceBdt, state.settings.currency)}
+                                    </span>
+                                  )}
+                                  <span className="font-mono-tabular">· ~{item.prepMinutes}m</span>
+                                  {item.spiceLevel && item.spiceLevel !== "mild" && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-[#F1EAE0] px-1.5 py-0.5 font-medium text-[#8C5C1A]">
+                                      <Flame className="h-3 w-3" />
+                                      {item.spiceLevel}
+                                    </span>
+                                  )}
+                                  {item.allergenTags.length > 0 && (
+                                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-medium text-[#92400E]">
+                                      Contains: {item.allergenTags.join(", ")}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
 

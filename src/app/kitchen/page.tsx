@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TopRail } from "@/components/TopRail";
+import { ThermalReceiptDialog } from "@/components/ThermalReceiptDialog";
+import { playChime } from "@/lib/audio/chimes";
 import { useLocale } from "@/lib/i18n/locale-context";
 import { usePlateBeamStore } from "@/lib/store";
-import { KitchenStation } from "@/lib/types";
+import { KitchenStation, Order } from "@/lib/types";
 import {
   AlertTriangle,
   Ban,
@@ -13,6 +15,7 @@ import {
   Clock,
   Flame,
   History,
+  Printer,
   RotateCcw,
   Utensils,
   X,
@@ -57,6 +60,7 @@ export default function KitchenKdsPage() {
 
   const [stationFilter, setStationFilter] = useState<"all" | KitchenStation>("all");
   const [show86Panel, setShow86Panel] = useState(false);
+  const [kotOrder, setKotOrder] = useState<Order | null>(null);
   const recallDialogRef = useRef<HTMLDialogElement>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [undoToast, setUndoToast] = useState<{
@@ -99,6 +103,15 @@ export default function KitchenKdsPage() {
       ),
     [state.orders, stationFilter]
   );
+
+  const prevOrderCountRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    if (prevOrderCountRef.current !== null && activeOrders.length > prevOrderCountRef.current) {
+      playChime("order");
+    }
+    prevOrderCountRef.current = activeOrders.length;
+  }, [hydrated, activeOrders.length]);
 
   const readyOrders = useMemo(
     () => state.orders.filter((o) => o.status === "ready"),
@@ -427,12 +440,23 @@ export default function KitchenKdsPage() {
                             #{order.id.slice(-4)}
                           </span>
                         </div>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono-tabular text-xs font-bold ${slaColor}`}
-                        >
-                          <Clock className="h-3 w-3" />
-                          {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setKotOrder(order)}
+                            title="Print 80mm KOT"
+                            aria-label="Print 80mm KOT"
+                            className="rounded border border-[#3E342D] bg-[#2C2520] p-1 text-[#E5D7C4] hover:border-[#B47B2B] hover:text-white"
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                          </button>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono-tabular text-xs font-bold ${slaColor}`}
+                          >
+                            <Clock className="h-3 w-3" />
+                            {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
+                          </span>
+                        </div>
                       </div>
 
                       <ul className="mt-3 space-y-2.5">
@@ -621,6 +645,20 @@ export default function KitchenKdsPage() {
           )}
         </div>
       </dialog>
+
+      <ThermalReceiptDialog
+        open={Boolean(kotOrder)}
+        onClose={() => setKotOrder(null)}
+        mode="kot"
+        kotOrder={kotOrder}
+        tableLabel={
+          kotOrder
+            ? `Table ${String(kotOrder.tableNumber).padStart(2, "0")}`
+            : "Table"
+        }
+        settings={state.settings}
+        orders={kotOrder ? [kotOrder] : []}
+      />
     </div>
   );
 }

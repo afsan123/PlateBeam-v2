@@ -114,6 +114,8 @@ export function mapMenuItemRow(row: Record<string, unknown>, prev?: MenuItem): M
     priceBdt: Number(row.price_bdt ?? prev?.priceBdt ?? 0),
     promoPriceBdt:
       row.promo_price_bdt != null ? Number(row.promo_price_bdt) : prev?.promoPriceBdt ?? null,
+    imageUrl:
+      row.image_url !== undefined ? (row.image_url as string | null) : prev?.imageUrl ?? null,
     prepMinutes: Number(row.prep_minutes ?? prev?.prepMinutes ?? 12),
     available: Boolean(row.available ?? true),
     isVeg: row.is_veg !== undefined ? Boolean(row.is_veg) : prev?.isVeg ?? false,
