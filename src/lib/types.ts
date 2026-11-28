@@ -186,6 +186,7 @@ export interface Order {
   items: OrderItem[];
   totalBdt: number;
   firedAt: string;
+  bumpedAt?: string | null;
   createdAt: string;
 }
 

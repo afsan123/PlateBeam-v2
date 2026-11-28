@@ -6,7 +6,10 @@ import {
   ChefHat,
   Clock,
   CreditCard,
+  Lock,
   Sparkles,
+  SprayCan,
+  Trash2,
   UserCheck,
   Utensils,
 } from "lucide-react";
@@ -21,6 +24,13 @@ const STATUS_MAP: Record<
     text: "text-[#5C5046]",
     border: "border-[#DED4C6]",
     Icon: Sparkles,
+  },
+  reserved_locked: {
+    label: "Reserved",
+    bg: "bg-[#EDE9FE]",
+    text: "text-[#5B21B6]",
+    border: "border-[#8B5CF6]/40",
+    Icon: Lock,
   },
   seated: {
     label: "Seated",
@@ -71,10 +81,31 @@ const STATUS_MAP: Record<
     border: "border-[#2D6A4F]",
     Icon: CheckCircle2,
   },
+  dirty: {
+    label: "Needs Bussing",
+    bg: "bg-[#F3E8D8]",
+    text: "text-[#7C2D12]",
+    border: "border-[#C2410C]/40",
+    Icon: Trash2,
+  },
+  bussing: {
+    label: "Bussing",
+    bg: "bg-[#FFEDD5]",
+    text: "text-[#9A3412]",
+    border: "border-[#EA580C]/40",
+    Icon: Trash2,
+  },
+  cleaning: {
+    label: "Sanitizing",
+    bg: "bg-[#E0F2FE]",
+    text: "text-[#075985]",
+    border: "border-[#0284C7]/40",
+    Icon: SprayCan,
+  },
 };
 
 export function StatusBadge({ status }: { status: TableStatus }) {
-  const cfg = STATUS_MAP[status];
+  const cfg = STATUS_MAP[status] ?? STATUS_MAP.available;
   const Icon = cfg.Icon;
   return (
     <span
