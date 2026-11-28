@@ -5,6 +5,7 @@ import {
   IngredientItem,
   MenuItem,
   PlateBeamState,
+  PosTerminal,
   RecipeBomEntry,
   RestaurantSettings,
   StaffUser,
@@ -22,7 +23,30 @@ export const DEFAULT_SETTINGS: RestaurantSettings = {
   snfEnabled: true,
   snfMaxTxnBdt: 15000,
   allowManualKeyIn: false,
+  staffingMode: "lean_crew",
+  supplierBin: "001234567-0101",
 };
+
+export const INITIAL_POS_TERMINALS: PosTerminal[] = [
+  {
+    id: "pos-1",
+    label: "POS-1",
+    provider: "DBBL Nexus / Visa",
+    status: "at_desk",
+    assignedWaiter: null,
+    tableNumber: null,
+    checkedOutAt: null,
+  },
+  {
+    id: "pos-2",
+    label: "POS-2",
+    provider: "City Bank Amex / Card",
+    status: "at_desk",
+    assignedWaiter: null,
+    tableNumber: null,
+    checkedOutAt: null,
+  },
+];
 
 export const INITIAL_DAYPARTS: DaypartSchedule[] = [
   {
@@ -325,6 +349,7 @@ export const INITIAL_STATE: PlateBeamState = {
   orders: [],
   waiterCalls: [],
   payments: [],
+  posTerminals: INITIAL_POS_TERMINALS,
   notifications: [],
   staffUsers: INITIAL_STAFF_USERS,
   cashDrawers: [],

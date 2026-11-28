@@ -124,6 +124,17 @@ Based on [ROLES_AND_ACTORS.md](file:///home/syed/Workspace/PlateBeam-v2/ROLES_AN
 | **28. Walkouts & Post-Close Edits** | Cashier deletes an unpaid walkout check or edits yesterday's closed check, corrupting Z-reports. | Walkouts require **Manager PIN + `WALKOUT` write-off code**; closed business days are immutable—post-close corrections create offsetting adjustment entries in the current open day. |
 | **29. Offline Store-and-Forward Card Risk** | Offline-accepted magstripe/manual card declines 2 days later after guest left. | Branch `snf_policy`: EMV Chip/NFC only (`allow_manual_key_in = false`), `max_single_txn_cents` floor limit, and idempotency keys (`T1-104`) to prevent duplicate captures on reconnect. |
 
+### Domain F: Lean-Crew FOH, Portable POS Handoffs & Bangladesh Market Reality (Deep Research Additions)
+| Scenario / Edge Case | What Goes Wrong in Naive Systems | PlateBeam v2 Production Solution |
+| :--- | :--- | :--- |
+| **30. Lean Crew (No Dedicated Runner/Busser)** | Waiter roles assume dedicated runners and bussers exist; waiters miss ready pass tickets or dirty tables pile up. | **Lean Crew Mode** preset on `/staff`: Waiter view surfaces **Ready at Pass (Claim & Serve)** + **Dirty Tables (Team Swarming)** alongside assigned tables, while keeping financial overrides locked to Cashier/Manager. |
+| **31. Portable POS Machine Contention ("Who Has POS #2?")** | 8 waiters share 3 bank EDC machines at the desk; servers waste minutes hunting colleagues or queuing at the counter. | **Portable Terminal Pool Tracker (`pos_terminals`)**: Cashier assigns `POS-1..N` (City/BRAC/EBL/DBBL) to `Waiter + Table` on checkout; live custody bar shows elapsed time & overdue alerts (`> 5m`). |
+| **32. Bill-Print-to-Payment Lag** | Waiter walks to desk, waits for cashier to pull up check and print, walks back, then repeats for card/cash (5–15m lag). | **Waiter-to-Cashier Bill Queue**: Waiter/diner `Request Bill` (`Cash` / `POS Machine` / `MFS`) alerts Cashier immediately to pre-print the **Mushak 6.3** thermal bill and stage the POS terminal before the waiter arrives. |
+| **33. Fake MFS (`bKash`/`Nagad`) Screenshot Fraud** | Diner flashes a forged or pre-captured MFS confirmation screenshot and walks out before cashier checks the merchant phone. | **Cashier TrxID Verification Gate**: Static MFS QR settlements require Cashier to verify exact BDT arrival on the Merchant App/SMS and enter `trx_id` (or auto-settle via Dynamic QR webhook such as SSLCommerz/PortPos). |
+| **34. Waiter Cash-in-Hand vs. Central Drawer Mismatch** | Cash collected tableside is rung on a drawerless handheld, causing end-of-shift register over/short confusion. | **Drawer-Strict Tender Routing**: Desk payments post to `Cashier Drawer`; tableside cash posts to `Waiter Cash-in-Hand` and reconciles via a **Blind Closeout** denomination count + single Settlement Slip. |
+| **35. Bangladesh NBR VAT & Mushak 6.3 Compliance** | Hardcoded 15% tax fails for 5% standalone restaurants, or thermal bills miss 13-digit BIN / EFD-SDC QR fields. | Configurable **VAT %** (`5%` general / `15%` 3-star+), disclosed **Service Charge**, **13-digit Supplier/Purchaser BIN**, and **Mushak 6.3 (`মূসক-৬.৩`)** + EFD/SDC fiscal QR layout. |
+| **36. Bilingual Staff Usability (`বাংলা` / `EN`)** | Floor waiters and cooks struggle with English-only UI and English-only KOT modifiers during rush hours. | Platform-wide **`বাংলা / EN`** toggle (`Noto Sans Bengali`), dual-language KOT modifiers (*কম ঝাল* / *Less Spicy*), `>= 48dp` thumb-zone targets, and color + icon + timer table badges. |
+
 ---
 
 ## 4. Target System Architecture & Data Model Upgrades
@@ -149,9 +160,10 @@ AVAILABLE ──(Host seats / QR check-in)──▶ SEATED ──▶ ORDERED ─
    - `stations`: `id`, `name` (`grill | fry | cold | dessert | bar_well | expo`), `sla_amber_sec`, `sla_red_sec`, `fallback_printer_id`, `heartbeat_last_seen_at`, `connection_status`.
    - `tickets` & `ticket_items`: `id` (UUID), `idempotency_key`, `course_number`, `course_status` (`held | scheduled | fired | ready_at_pass | bumped | recalled`), `target_ready_at`, `seat_number`, `modifiers_json`, `allergy_severity` (`NONE | PREFERENCE | SEVERE_ALLERGY`), `allergen_tags[]`, `ticket_type` (`standard | refire | remake`), `reason_code`, `expo_verified_by`, `runner_allergy_ack_at`, `version`.
    - `production_components` & `inventory_availability`: BOM mapping + `availability_state` (`AVAILABLE | LOW_STOCK_WARN | MANUAL_86 | AUTO_86 | DAYPART_INACTIVE`).
-3. **Financials, Cash Drawer & Tip Compliance:**
-   - `checks` & `payment_allocations`: `subtotal_cents`, `vat_cents`, `service_charge_cents`, `discount_cents`, `tip_cents`, `remaining_balance_cents`, `split_mode` (`FULL | EQUAL | BY_ITEM`), `item_lock_map`.
-   - `cash_drawer_sessions` & `cash_movements`: `opening_float_cents`, `expected_cash_cents`, `counted_cash_cents` (blind-hidden), `variance_cents`, `PAID_IN | PAID_OUT | SAFE_DROP`.
+3. **Financials, Cash Drawer, POS Custody & Tip Compliance:**
+   - `checks` & `payment_allocations`: `subtotal_cents`, `vat_cents`, `service_charge_cents`, `discount_cents`, `tip_cents`, `remaining_balance_cents`, `split_mode` (`FULL | EQUAL | BY_ITEM`), `item_lock_map`, `mfs_trx_id`, `supplier_bin`, `purchaser_bin`, `efd_fiscal_qr`.
+   - `pos_terminals`: `id`, `label` (`POS-1 DBBL`, `POS-2 City`), `status` (`AT_DESK | WITH_WAITER`), `checked_out_by_staff_id`, `table_id`, `checked_out_at`.
+   - `cash_drawer_sessions` & `cash_movements`: `opening_float_cents`, `expected_cash_cents`, `counted_cash_cents` (blind-hidden), `variance_cents`, `waiter_cash_in_hand_cents`, `PAID_IN | PAID_OUT | SAFE_DROP`.
    - `z_reports`: immutable sequential EOD report + `business_date` cutoff + `batch_settlement_id`.
    - `tip_policies` & `handover_logs`: `tip_credit_claimed`, `manager_exclusion_enforced`, `from_server_id`, `to_server_id`, `tip_split_agreement`.
 4. **Governance, Audit & Offline Sync:**

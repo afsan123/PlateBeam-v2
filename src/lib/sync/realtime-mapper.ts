@@ -10,6 +10,7 @@ import type {
   Order,
   OrderItem,
   PaymentRequest,
+  PosTerminal,
   RecipeBomEntry,
   RestaurantSettings,
   StaffNotification,
@@ -30,6 +31,8 @@ export function mapSettingsRow(row: Record<string, unknown>): RestaurantSettings
     snfEnabled: row.snf_enabled !== undefined ? Boolean(row.snf_enabled) : true,
     snfMaxTxnBdt: row.snf_max_txn_bdt !== undefined ? Number(row.snf_max_txn_bdt) : 15000,
     allowManualKeyIn: Boolean(row.allow_manual_key_in ?? false),
+    staffingMode: (row.staffing_mode as RestaurantSettings["staffingMode"]) ?? "lean_crew",
+    supplierBin: (row.supplier_bin as string | undefined) ?? "001234567-0101",
   };
 }
 
@@ -179,6 +182,7 @@ export function mapOrderRow(row: Record<string, unknown>, existingItems: OrderIt
     firedAt: String(row.fired_at ?? row.created_at ?? new Date().toISOString()),
     targetReadyAt: (row.target_ready_at as string | null) ?? null,
     bumpedAt: (row.bumped_at as string | null) ?? null,
+    claimedByWaiter: (row.claimed_by_waiter as string | null) ?? null,
     idempotencyKey: (row.idempotency_key as string | undefined) ?? undefined,
     createdAt: String(row.created_at ?? new Date().toISOString()),
   };
@@ -215,9 +219,22 @@ export function mapPaymentRow(row: Record<string, unknown>): PaymentRequest {
     status: (row.status as PaymentRequest["status"]) ?? "requested",
     receiptRequested: Boolean(row.receipt_requested ?? false),
     reference: (row.reference as string | null) ?? null,
+    mfsTrxId: (row.mfs_trx_id as string | null) ?? null,
     confirmedBy: (row.confirmed_by as string | null) ?? null,
     confirmedAt: (row.confirmed_at as string | null) ?? null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
+  };
+}
+
+export function mapPosTerminalRow(row: Record<string, unknown>): PosTerminal {
+  return {
+    id: String(row.id),
+    label: String(row.label ?? "POS-1"),
+    provider: String(row.provider ?? "Bank EDC"),
+    status: (row.status as PosTerminal["status"]) ?? "at_desk",
+    assignedWaiter: (row.assigned_waiter as string | null) ?? null,
+    tableNumber: row.table_number != null ? Number(row.table_number) : null,
+    checkedOutAt: (row.checked_out_at as string | null) ?? null,
   };
 }
 

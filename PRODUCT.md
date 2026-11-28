@@ -4,7 +4,7 @@
 
 ## Platform
 
-web
+web (mobile-first Customer QR & Waiter handheld view + tablet/desktop Cashier, KDS & Admin consoles)
 
 ## Stack
 
@@ -12,41 +12,38 @@ Next.js 16 (App Router, full-stack TypeScript) + Supabase (Postgres database & R
 
 ## Users
 
-- **Restaurant Diners (Customer QR Portal — mobile web)**: Solo guests or groups who sit at a table matching their party size, scan the table's printed QR code with their phone camera, confirm guest count, browse the menu, place orders, summon a waiter, and settle the bill via Cash, POS card machine, or Digital payment.
-- **Restaurant Staff & Kitchen (Staff Live Dashboard — tablet/desktop web)**: Waiters, hosts, and kitchen/counter staff who receive real-time alerts for table check-ins, incoming orders, waiter calls, and bill/payment confirmations, and advance order and table statuses through service.
+- **Restaurant Diners (Customer QR Portal — `/t/[tableId]`)**: Solo guests or groups who scan the table's QR code, confirm guest count, browse the bilingual (`বাংলা` / `EN`) menu, place orders with modifiers/allergies, summon a waiter with structured reasons, and request settlement via **Cash**, **Portable POS Machine**, or **MFS / Digital**.
+- **Floor Waiters & Captains (`/staff` — Lean Crew or Brigade View)**: Stay on the dining floor moving between customer tables, the kitchen pass, and the front desk—handling table service, claiming ready dishes, bussing/clearing tables when no dedicated runner/busser is staffed, and delivering printed bills or portable bank POS machines.
+- **Desk Cashier / Accountant (`/staff` — Cashier Desk & `/admin`)**: Sits at the front desk to compile/split bills, print thermal **Mushak 6.3** receipts, manage the cash drawer, assign/track portable **POS Card Machines** handed to waiters, and verify **MFS (`bKash` / `Nagad` / `Rocket`) `TrxID`** settlements.
+- **Back-of-House Kitchen & Bar (`/kitchen`)**: Line cooks, bartenders, and expediters managing station tickets, course Hold/Fire pacing, SLA timers, and live **86 (Out-of-Stock)** sync.
+- **Managers, Owners & Auditors (`/admin`)**: Configure restaurant settings, VAT/service charge rules, menu/BOM/dayparts, PIN RBAC, Z-reports, and read-only audit logs.
 
 ## Product Purpose
 
-PlateBeam v2 turns every restaurant table into a self-service, real-time connected dining station without requiring app downloads or waiter bottlenecks at arrival and checkout. Success means a diner can go from sitting down to ordering, calling a waiter, and completing their chosen payment method seamlessly while staff stays synchronized in real time.
+PlateBeam v2 turns every restaurant into a real-time synchronized dining and FOH/BOH operating system built for **real-world small-to-mid-size restaurants (launching first in Bangladesh)**. It eliminates waiter–kitchen–cashier friction—specifically pass-pickup confusion, dirty-table delays, portable POS card terminal contention, and fake MFS screenshot fraud—while supporting full **Bangla (`বাংলা`) and English (`EN`)** switching across every surface.
 
 ## Positioning
 
-Table-bound QR onboarding that automatically locks the physical table, notifies staff of party size on arrival, unifies ordering with one-tap waiter calls, and supports three explicit physical/digital settlement paths (Cash with receipt request, POS machine brought to table, or in-portal Digital payment) with live staff confirmation.
+A bilingual (`বাংলা` / `EN`), session-locked restaurant OS bridging **Lean Crew FOH** (waiters who double as runners/bussers alongside a stationary desk cashier) and **Full Brigade** operations, with first-class support for physical Cash, shared Portable Bank POS terminal handoffs, and TrxID-verified MFS / QR payments.
 
 ## Operating Context
 
-1. **Arrival & QR Scan**: Diner sits at a table (e.g., Table 2) and scans its unique QR code, opening `/t/[tableId]` with the table pre-selected. Diner enters guest count (e.g., 2 or 4).
-2. **Staff Arrival Alert**: Staff dashboard immediately receives a notification (`Table 2 — 4 Guests arrived`).
-3. **Ordering & Waiter Call**: Diner browses the menu, submits an order, and can trigger a waiter call at any time.
-4. **Staff Dispatch & Prep**: Staff sees the order and waiter call; waiter attends the table; kitchen/staff moves the order through preparation to ready.
-5. **Serving**: Waiter serves the prepared food to the table.
-6. **Checkout**: Diner chooses **Cash** (requests receipt), **POS Machine** (requests waiter to bring card terminal), or **Digital** (completes simulated online payment directly in the portal).
-7. **Bill Confirmation**: Staff receives real-time bill/payment confirmation and settles/closes the table session.
+1. **Arrival & QR Scan**: Diner sits at a table and scans its QR code (`/t/[tableId]`), entering guest count (or Host/Waiter seats them on `/staff`).
+2. **Ordering & Coursing**: Diner or Waiter places orders with structured modifiers/allergies; Kitchen (`/kitchen`) prepares and bumps items (`ordered` → `preparing` → `ready`).
+3. **Lean-Crew Floor Loop**: Waiter sees a clear, single primary action per table card—claiming `ready` food at the pass, responding to structured Waiter Calls, or clearing `dirty` tables—without digging through cluttered menus.
+4. **Waiter–Cashier Checkout Handoff**: Diner or Waiter requests the bill (`Cash`, `Portable POS Machine`, or `bKash/Nagad MFS`). The request queues on the **Desk Cashier's** console to pre-print the **Mushak 6.3** thermal bill and assign a tracked portable POS terminal (`POS-1`, `POS-2`) to the waiter.
+5. **Verified Settlement & Turnover**: Cashier verifies Cash, EDC card slip, or MFS `TrxID` on the merchant app, confirms settlement, and the floor crew resets `DIRTY` → `READY`.
 
 ## Capabilities and Constraints
 
-- **Two connected web surfaces**: Mobile-first Customer QR Portal and tablet/desktop Staff Live Dashboard synced via Supabase Realtime.
-- **Configurable restaurant & currency**: Supports configurable restaurant identity and currency display (e.g., BDT ৳ or USD $).
-- **Simulated digital payment**: In-portal digital checkout is simulated for end-to-end flow verification without live payment gateway credentials.
-- **QR Table Entry**: Each table has a deterministic route (e.g., `/t/[tableNumber]`) and printable/previewable QR code so staff or testers can jump directly into any table's flow.
-
-## Evidence on Hand
-
-- Greenfield Next.js 16 + Supabase project; no existing brand assets, menu data, or photography on disk yet.
+- **Four connected web surfaces**: `/t/[tableId]` (Customer QR), `/staff` (Role-scoped FOH Console with Lean/Brigade support), `/kitchen` (KDS & Expo), and `/admin` (Operator & Audit Portal).
+- **Platform-wide `বাংলা` / `EN` localization**: Instant language toggle in the header persisted per device, with `Noto Sans Bengali` typography.
+- **Configurable Bangladesh & Global Tax/Currency**: Supports `BDT (৳)` and `USD ($)`, configurable NBR VAT (e.g., `5%` standalone / `15%` 3-star+), Service Charge (`0–10%`), and Mushak 6.3 receipt metadata.
+- **Explicit Physical + MFS Payment Handoffs**: Cash (drawer vs. waiter cash-in-hand), Portable POS machine custody tracking, and TrxID-verified MFS / simulated Digital checkout.
 
 ## Product Principles
 
-1. **Table-first zero-friction entry**: Scanning the QR never asks which table you're at—only how many guests are seated.
-2. **Explicit real-time handoffs**: Every diner action (check-in, order, waiter call, payment request) produces a clear, actionable state on the staff dashboard.
-3. **Respect physical dining rituals**: Digital ordering complements table service; Cash and POS terminal requests are first-class checkout paths alongside in-portal digital payment.
-4. **Live status clarity**: Both diner and staff always know what state the table and order are in (Seated, Ordered, Preparing, Ready, Served, Payment Requested, Paid).
+1. **One clear primary action per table**: Floor staff under rush pressure never guess what to tap next.
+2. **Respect Lean Crew & Desk Cashier reality**: Waiters stay mobile on the floor; the Cashier sits at the desk controlling cash, prints, MFS verification, and POS machines.
+3. **Bilingual by default**: Every operational screen works seamlessly in both **বাংলা** and **English**.
+4. **Live status & custody clarity**: Everyone knows what state each table, order, and portable POS machine is in at every second.

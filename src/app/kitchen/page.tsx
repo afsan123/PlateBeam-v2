@@ -45,7 +45,15 @@ export default function KitchenKdsPage() {
     toggleItem86,
     toggleIngredient86,
   } = usePlateBeamStore();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const stationsList: Array<{ id: "all" | KitchenStation; label: string }> = [
+    { id: "all", label: t.kitchen.stationAll },
+    { id: "grill", label: t.kitchen.stationGrill },
+    { id: "fry", label: t.kitchen.stationFry },
+    { id: "mains", label: "Mains / Tandoor" },
+    { id: "bar_well", label: t.kitchen.stationBar },
+    { id: "dessert", label: "Dessert" },
+  ];
 
   const [stationFilter, setStationFilter] = useState<"all" | KitchenStation>("all");
   const [show86Panel, setShow86Panel] = useState(false);
@@ -137,7 +145,7 @@ export default function KitchenKdsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#14110F] text-[#FAF7F2]">
+    <div className="kds-dark-surface min-h-screen pb-16">
       <TopRail
         restaurantName={state.settings.name}
         currency={state.settings.currency}
@@ -210,10 +218,10 @@ export default function KitchenKdsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => fireCourse(ord.id, "Expo")}
-                    className="rounded bg-[#B47B2B] px-2.5 py-1 text-xs font-bold text-[#1E1916] hover:bg-[#9E6A22]"
+                    onClick={() => fireCourse(ord.id, "Pass")}
+                    className="min-h-[40px] rounded bg-[#B47B2B] px-3 py-1.5 text-xs font-bold text-[#1E1916] hover:bg-[#9E6A22]"
                   >
-                    Fire Course
+                    {t.kitchen.fireCourseBtn}
                   </button>
                 </div>
               ))}
@@ -221,15 +229,16 @@ export default function KitchenKdsPage() {
           </section>
         )}
 
-        {/* Undo Bump Accessible Region */}
+        {/* Undo Ready Accessible Region */}
         {undoToast && (
           <div
             role="region"
-            aria-label="KDS Undo Bump Notification"
-            className="mt-4 flex items-center justify-between rounded-md border border-[#B47B2B] bg-[#2C2520] px-4 py-2.5 text-sm"
+            aria-label="KDS Undo Ready Notification"
+            className="mt-4 flex items-center justify-between rounded-md border border-[#B47B2B] bg-[#2C2520] px-4 py-3 text-sm"
           >
             <span>
-              Bumped <strong>{undoToast.label}</strong>
+              {locale === "bn" ? "সম্পন্ন হয়েছে:" : "Marked Ready:"}{" "}
+              <strong>{undoToast.label}</strong>
             </span>
             <button
               type="button"
@@ -237,29 +246,31 @@ export default function KitchenKdsPage() {
                 undoBumpItem(undoToast.orderId, undoToast.itemId);
                 setUndoToast(null);
               }}
-              className="inline-flex items-center gap-1.5 rounded bg-[#B47B2B] px-3 py-1 text-xs font-bold text-[#1E1916]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded bg-[#B47B2B] px-3.5 py-1.5 text-xs font-bold text-[#1E1916]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Undo Bump (10s)
+              {t.kitchen.undoBump}
             </button>
           </div>
         )}
 
-        {/* 86 Stock Panel */}
+        {/* Out of Stock Panel */}
         {show86Panel && (
           <section className="mt-4 rounded-lg border border-[#3E342D] bg-[#1E1916] p-4">
             <div className="grid gap-4 lg:grid-cols-2">
               <div>
                 <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
-                  Menu Items (1-Tap 86 to QR & FOH)
+                  {locale === "bn"
+                    ? "মেনু আইটেম (স্টক শেষ হলে বন্ধ করুন)"
+                    : "Menu Items (1-Tap Out of Stock Sync)"}
                 </h2>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {state.menuItems.map((m) => (
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => toggleItem86(m.id, "Kitchen KDS")}
-                      className={`flex items-center justify-between rounded border px-3 py-2 text-left text-xs font-semibold ${
+                      onClick={() => toggleItem86(m.id, "Kitchen")}
+                      className={`flex min-h-[44px] items-center justify-between rounded border px-3 py-2 text-left text-xs font-semibold ${
                         m.available
                           ? "border-[#3E342D] bg-[#2C2520] text-[#FAF7F2]"
                           : "border-[#B91C1C] bg-[#7F1D1D]/40 text-[#FCA5A5]"
@@ -267,7 +278,13 @@ export default function KitchenKdsPage() {
                     >
                       <span className="truncate">{m.name}</span>
                       <span className="ml-2 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase">
-                        {m.available ? "IN STOCK" : "86'D"}
+                        {m.available
+                          ? locale === "bn"
+                            ? "আছে"
+                            : "IN STOCK"
+                          : locale === "bn"
+                            ? "স্টক শেষ"
+                            : "SOLD OUT"}
                       </span>
                     </button>
                   ))}
@@ -275,15 +292,17 @@ export default function KitchenKdsPage() {
               </div>
               <div>
                 <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
-                  Base Ingredients (Cascade Auto-86)
+                  {locale === "bn"
+                    ? "মূল উপকরণ (স্বয়ংক্রিয় স্টক বন্ধ)"
+                    : "Base Ingredients (Auto Out-of-Stock)"}
                 </h2>
                 <div className="space-y-2">
                   {state.ingredients.map((ing) => (
                     <button
                       key={ing.id}
                       type="button"
-                      onClick={() => toggleIngredient86(ing.id, "Kitchen KDS")}
-                      className={`flex w-full items-center justify-between rounded border px-3 py-2 text-xs font-semibold ${
+                      onClick={() => toggleIngredient86(ing.id, "Kitchen")}
+                      className={`flex min-h-[44px] w-full items-center justify-between rounded border px-3 py-2 text-xs font-semibold ${
                         !ing.is86d
                           ? "border-[#3E342D] bg-[#2C2520] text-[#FAF7F2]"
                           : "border-[#B91C1C] bg-[#7F1D1D]/40 text-[#FCA5A5]"
@@ -293,7 +312,13 @@ export default function KitchenKdsPage() {
                         {ing.name} ({ing.stockQty} {ing.unit})
                       </span>
                       <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase">
-                        {ing.is86d ? "86 CASCADE" : "OK"}
+                        {ing.is86d
+                          ? locale === "bn"
+                            ? "শেষ"
+                            : "OUT"
+                          : locale === "bn"
+                            ? "ঠিক আছে"
+                            : "OK"}
                       </span>
                     </button>
                   ))}
@@ -305,12 +330,12 @@ export default function KitchenKdsPage() {
 
         {/* Station Filter Bar */}
         <div className="mt-4 flex flex-wrap gap-2">
-          {STATIONS.map((st) => (
+          {stationsList.map((st) => (
             <button
               key={st.id}
               type="button"
               onClick={() => setStationFilter(st.id)}
-              className={`rounded-md border px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`min-h-[42px] rounded-md border px-4 py-1.5 text-xs font-bold transition-colors ${
                 stationFilter === st.id
                   ? "border-[#B47B2B] bg-[#B47B2B] text-[#1E1916]"
                   : "border-[#3E342D] bg-[#1E1916] text-[#E5D7C4] hover:border-[#B47B2B]"
@@ -321,11 +346,11 @@ export default function KitchenKdsPage() {
           ))}
         </div>
 
-        {/* All-Day Production Summary Strip */}
+        {/* Total to Cook Now (Batch Summary Strip) */}
         {allDayCounts.length > 0 && (
           <section className="mt-4 rounded-lg border border-[#3E342D] bg-[#1E1916] p-3.5">
             <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
-              All-Day Active Production Counts
+              {t.kitchen.allDayBatchTitle}
             </div>
             <div className="flex flex-wrap gap-2">
               {allDayCounts.map((entry, idx) => (
@@ -392,8 +417,10 @@ export default function KitchenKdsPage() {
                     <div>
                       <div className="flex items-center justify-between gap-2 border-b border-[#2C2520] pb-3">
                         <div>
-                          <span className="font-mono-tabular text-lg font-bold text-[#FAF7F2]">
-                            Table {String(order.tableNumber).padStart(2, "0")}
+                          <span className="font-mono-tabular text-2xl font-bold text-[#FAF7F2]">
+                            {locale === "bn"
+                              ? `টেবিল ${String(order.tableNumber).padStart(2, "0")}`
+                              : `Table ${String(order.tableNumber).padStart(2, "0")}`}
                           </span>
                           <span className="ml-2 font-mono-tabular text-xs text-[#C9BFB5]">
                             #{order.id.slice(-4)}
@@ -419,14 +446,14 @@ export default function KitchenKdsPage() {
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div>
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-mono-tabular text-sm font-bold text-[#FBBF24]">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono-tabular text-lg font-bold text-[#FBBF24]">
                                     {it.quantity}×
                                   </span>
-                                  <span className="text-sm font-bold">{it.name}</span>
+                                  <span className="text-lg font-bold leading-[1.45]">{it.name}</span>
                                   {it.ticketType === "refire" && (
-                                    <span className="rounded bg-[#DC2626] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">
-                                      REFIRE
+                                    <span className="rounded bg-[#DC2626] px-2 py-0.5 text-[11px] font-bold uppercase text-white">
+                                      {t.kitchen.refire}
                                     </span>
                                   )}
                                 </div>
@@ -458,20 +485,20 @@ export default function KitchenKdsPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleBump(order.id, it.id, it.name)}
-                                  className="inline-flex items-center gap-1 rounded bg-[#2D6A4F] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#24553F]"
+                                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#2D6A4F] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#24553F]"
                                 >
-                                  <Check className="h-3.5 w-3.5" />
-                                  Bump
+                                  <Check className="h-4 w-4" />
+                                  {t.kitchen.bumpItem}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    triggerRefire(order.id, it.id, "KITCHEN_REMAKE", "Expo")
+                                    triggerRefire(order.id, it.id, "KITCHEN_REMAKE", "Pass")
                                   }
-                                  className="inline-flex items-center gap-1 rounded border border-[#3E342D] bg-[#1E1916] px-2 py-1 text-[10px] font-semibold text-[#C9BFB5] hover:text-white"
+                                  className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded border border-[#3E342D] bg-[#1E1916] px-2.5 py-1 text-[11px] font-semibold text-[#C9BFB5] hover:text-white"
                                 >
                                   <Flame className="h-3 w-3" />
-                                  Refire
+                                  {t.kitchen.refire}
                                 </button>
                               </div>
                             </div>
@@ -480,16 +507,15 @@ export default function KitchenKdsPage() {
                       </ul>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between border-t border-[#2C2520] pt-3">
-                      <span className="text-[11px] uppercase tracking-wide text-[#C9BFB5]">
-                        Status: {order.status}
-                      </span>
+                    <div className="mt-4 border-t border-[#2C2520] pt-3">
                       <button
                         type="button"
                         onClick={() => advanceOrderStatus(order.id, "ready")}
-                        className="rounded bg-[#B47B2B] px-3 py-1 text-xs font-bold text-[#1E1916] hover:bg-[#9E6A22]"
+                        className="min-h-[54px] w-full rounded-xl bg-[#B47B2B] px-4 py-3 text-sm font-bold text-[#1E1916] hover:bg-[#9E6A22]"
                       >
-                        Mark All Ready at Pass
+                        {locale === "bn"
+                          ? "সব খাবার রেডি — পাসে পাঠান"
+                          : "Done / Ready — Send to Pass"}
                       </button>
                     </div>
                   </article>
@@ -582,12 +608,12 @@ export default function KitchenKdsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    recallOrder(ord.id, "Expo");
+                    recallOrder(ord.id, "Pass");
                     recallDialogRef.current?.close();
                   }}
                   className="shrink-0 rounded bg-[#B47B2B] px-3 py-1.5 font-bold text-[#1E1916] hover:bg-[#9E6A22]"
                 >
-                  Recall to KDS
+                  {t.kitchen.recallOrderBtn}
                 </button>
               </div>
             ))

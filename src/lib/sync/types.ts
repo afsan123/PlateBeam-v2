@@ -17,6 +17,7 @@ export interface SyncPacket {
     | "order_items"
     | "waiter_calls"
     | "payments"
+    | "pos_terminals"
     | "staff_notifications"
     | "staff_users"
     | "cash_drawer_sessions"

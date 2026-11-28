@@ -55,6 +55,13 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Component-specific dark mode for /kitchen KDS (modern-web-guidance) */
+.kds-dark-surface {
+  color-scheme: only dark;
+  background-color: #141210;
+  color: #FAF7F2;
+}
+
 .font-mono-tabular {
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;

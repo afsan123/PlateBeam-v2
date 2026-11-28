@@ -221,6 +221,7 @@ export interface Order {
   firedAt: string;
   targetReadyAt?: string | null;
   bumpedAt?: string | null;
+  claimedByWaiter?: string | null;
   idempotencyKey?: string;
   createdAt: string;
 }
@@ -251,10 +252,23 @@ export interface PaymentRequest {
   status: PaymentStatus;
   receiptRequested: boolean;
   reference: string | null;
+  mfsTrxId?: string | null;
   confirmedBy?: string | null;
   confirmedAt?: string | null;
   createdAt: string;
 }
+
+export interface PosTerminal {
+  id: string;
+  label: string;
+  provider: string;
+  status: "at_desk" | "with_waiter";
+  assignedWaiter: string | null;
+  tableNumber: number | null;
+  checkedOutAt: string | null;
+}
+
+export type StaffingMode = "lean_crew" | "full_brigade";
 
 export interface StaffNotification {
   id: string;
@@ -341,6 +355,8 @@ export interface RestaurantSettings {
   snfEnabled?: boolean;
   snfMaxTxnBdt?: number;
   allowManualKeyIn?: boolean;
+  staffingMode?: StaffingMode;
+  supplierBin?: string;
 }
 
 export interface PlateBeamState {
@@ -355,6 +371,7 @@ export interface PlateBeamState {
   orders: Order[];
   waiterCalls: WaiterCall[];
   payments: PaymentRequest[];
+  posTerminals: PosTerminal[];
   notifications: StaffNotification[];
   staffUsers: StaffUser[];
   cashDrawers: CashDrawerSession[];

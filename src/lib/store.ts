@@ -19,9 +19,11 @@ import type {
   PaymentMethod,
   PaymentRequest,
   PlateBeamState,
+  PosTerminal,
   RecipeBomEntry,
   RestaurantSettings,
   SplitMode,
+  StaffingMode,
   StaffNotification,
   StaffRole,
   StaffUser,
@@ -56,6 +58,7 @@ import {
   mapOrderItemRow,
   mapOrderRow,
   mapPaymentRow,
+  mapPosTerminalRow,
   mapRecipeBomRow,
   mapSessionRow,
   mapSettingsRow,
@@ -108,6 +111,7 @@ function readLocalState(): PlateBeamState {
       orders: parsed.orders ?? [],
       waiterCalls: parsed.waiterCalls ?? [],
       payments: parsed.payments ?? [],
+      posTerminals: parsed.posTerminals?.length ? parsed.posTerminals : INITIAL_STATE.posTerminals,
       notifications: parsed.notifications ?? [],
       staffUsers: parsed.staffUsers?.length ? parsed.staffUsers : INITIAL_STATE.staffUsers,
       cashDrawers: parsed.cashDrawers ?? [],
@@ -350,6 +354,7 @@ export function usePlateBeamStore() {
       movementsRes,
       zRes,
       auditRes,
+      posRes,
     ] = await Promise.all([
       sb.from("restaurant_settings").select("*").eq("id", 1).maybeSingle(),
       sb.from("dining_tables").select("*").order("table_number"),
@@ -369,6 +374,7 @@ export function usePlateBeamStore() {
       sb.from("cash_movements").select("*").order("created_at", { ascending: false }).limit(100),
       sb.from("z_reports").select("*").order("sequential_z_number", { ascending: false }).limit(30),
       sb.from("audit_logs").select("*").order("occurred_at", { ascending: false }).limit(200),
+      sb.from("pos_terminals").select("*").order("id"),
     ]);
 
     commit((prev) => {
@@ -443,6 +449,9 @@ export function usePlateBeamStore() {
         payments: paymentsRes.data
           ? paymentsRes.data.map((r) => mapPaymentRow(r as Record<string, unknown>))
           : prev.payments,
+        posTerminals: posRes.data?.length
+          ? posRes.data.map((r) => mapPosTerminalRow(r as Record<string, unknown>))
+          : prev.posTerminals,
         notifications: notifsRes.data
           ? notifsRes.data.map((r) => mapNotificationRow(r as Record<string, unknown>))
           : prev.notifications,
@@ -2247,8 +2256,9 @@ export function usePlateBeamStore() {
   );
 
   const confirmPayment = useCallback(
-    (paymentId: string, staffName = "Cashier") => {
+    (paymentId: string, staffName = "Cashier", mfsTrxId?: string) => {
       const now = new Date().toISOString();
+      const trimmedTrx = mfsTrxId?.trim() || null;
       let confirmedPay: PaymentRequest | null = null;
       let updatedTable: DiningTable | null = null;
       let updatedDrawer: CashDrawerSession | null = null;
@@ -2264,6 +2274,7 @@ export function usePlateBeamStore() {
           confirmedPay = {
             ...p,
             status: "confirmed",
+            mfsTrxId: trimmedTrx ?? p.mfsTrxId ?? null,
             confirmedBy: staffName,
             confirmedAt: now,
           };
@@ -2347,7 +2358,12 @@ export function usePlateBeamStore() {
           entityId: paymentId,
           operation: "update",
           match: { id: paymentId },
-          payload: { status: "confirmed", confirmed_by: staffName, confirmed_at: now },
+          payload: {
+            status: "confirmed",
+            confirmed_by: staffName,
+            confirmed_at: now,
+            ...(trimmedTrx ? { mfs_trx_id: trimmedTrx } : {}),
+          },
         });
       }
       if (updatedTable) {
@@ -3482,6 +3498,118 @@ export function usePlateBeamStore() {
     [updateSettings]
   );
 
+  const setStaffingMode = useCallback(
+    (staffingMode: StaffingMode) => updateSettings({ staffingMode }, "Manager"),
+    [updateSettings]
+  );
+
+  const checkoutPosTerminal = useCallback(
+    (terminalId: string, waiterName: string, tableNumber: number | null) => {
+      const now = new Date().toISOString();
+      let updatedTerm: PosTerminal | null = null;
+      commit((prev) => ({
+        ...prev,
+        posTerminals: prev.posTerminals.map((t) => {
+          if (t.id !== terminalId) return t;
+          updatedTerm = {
+            ...t,
+            status: "with_waiter",
+            assignedWaiter: waiterName,
+            tableNumber,
+            checkedOutAt: now,
+          };
+          return updatedTerm;
+        }),
+      }));
+      if (updatedTerm) {
+        const term = updatedTerm as PosTerminal;
+        enqueueAndFlush([
+          {
+            id: uid(),
+            entityType: "pos_terminals",
+            entityId: term.id,
+            operation: "upsert",
+            conflictTarget: "id",
+            payload: {
+              id: term.id,
+              label: term.label,
+              provider: term.provider,
+              status: term.status,
+              assigned_waiter: term.assignedWaiter,
+              table_number: term.tableNumber,
+              checked_out_at: term.checkedOutAt,
+            },
+          },
+        ]);
+      }
+    },
+    [commit, enqueueAndFlush]
+  );
+
+  const returnPosTerminal = useCallback(
+    (terminalId: string) => {
+      let updatedTerm: PosTerminal | null = null;
+      commit((prev) => ({
+        ...prev,
+        posTerminals: prev.posTerminals.map((t) => {
+          if (t.id !== terminalId) return t;
+          updatedTerm = {
+            ...t,
+            status: "at_desk",
+            assignedWaiter: null,
+            tableNumber: null,
+            checkedOutAt: null,
+          };
+          return updatedTerm;
+        }),
+      }));
+      if (updatedTerm) {
+        const term = updatedTerm as PosTerminal;
+        enqueueAndFlush([
+          {
+            id: uid(),
+            entityType: "pos_terminals",
+            entityId: term.id,
+            operation: "upsert",
+            conflictTarget: "id",
+            payload: {
+              id: term.id,
+              label: term.label,
+              provider: term.provider,
+              status: "at_desk",
+              assigned_waiter: null,
+              table_number: null,
+              checked_out_at: null,
+            },
+          },
+        ]);
+      }
+    },
+    [commit, enqueueAndFlush]
+  );
+
+  const claimReadyOrder = useCallback(
+    (orderId: string, waiterName: string) => {
+      commit((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId ? { ...o, claimedByWaiter: waiterName } : o
+        ),
+      }));
+      enqueueAndFlush([
+        {
+          id: uid(),
+          entityType: "orders",
+          entityId: orderId,
+          operation: "update",
+          match: { id: orderId },
+          payload: { claimed_by_waiter: waiterName },
+        },
+      ]);
+    },
+    [commit, enqueueAndFlush]
+  );
+
   const upsertStaffUser = useCallback(
     (user: Omit<StaffUser, "id"> & { id?: string }) => {
       const id = user.id ?? uid();
@@ -3565,6 +3693,10 @@ export function usePlateBeamStore() {
     markNotificationsRead,
     setCurrency,
     setRestaurantName,
+    setStaffingMode,
+    checkoutPosTerminal,
+    returnPosTerminal,
+    claimReadyOrder,
     updateSettings,
     upsertMenuItem,
     deleteMenuItem,
