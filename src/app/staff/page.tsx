@@ -32,11 +32,18 @@ export default function StaffDashboardPage() {
     state,
     hydrated,
     isSupabaseConfigured,
+    syncStatus,
+    pendingSyncCount,
+    retrySnfSync,
     setCurrency,
     updateWaiterCall,
     advanceOrderStatus,
+    fireCourse,
     confirmPayment,
+    requestPayment,
     advanceTurnoverStatus,
+    mergeTables,
+    unmergeTable,
     transferTable,
     handoverTable,
     voidOrderItem,
@@ -49,12 +56,14 @@ export default function StaffDashboardPage() {
 
   const [filter, setFilter] = useState<FilterMode>("all");
   const [transferTarget, setTransferTarget] = useState<Record<number, number>>({});
+  const [mergeTarget, setMergeTarget] = useState<Record<number, number>>({});
   const [openingFloat, setOpeningFloat] = useState("5000");
   const [blindCountInput, setBlindCountInput] = useState("");
   const [moveAmount, setMoveAmount] = useState("");
   const [moveReason, setMoveReason] = useState("Vendor COD");
   const [managerPin, setManagerPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
+  const [partialCashInput, setPartialCashInput] = useState<Record<number, string>>({});
 
   const activeCalls = useMemo(
     () => state.waiterCalls.filter((c) => c.status !== "resolved"),
@@ -100,19 +109,28 @@ export default function StaffDashboardPage() {
     [state.tables]
   );
 
-  const verifyManagerPin = (): string | null => {
-    const mgr = state.staffUsers.find(
-      (u) =>
-        u.active &&
-        (u.role === "manager" || u.role === "owner") &&
-        u.pinCode === managerPin.trim()
-    );
-    if (!mgr) {
-      setPinError("Enter valid Manager/Owner PIN (demo: 9999)");
+  const verifyManagerPin = async (): Promise<string | null> => {
+    try {
+      const res = await fetch("/api/auth/pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: managerPin.trim(), requiredScope: "override" }),
+      });
+      const data = (await res.json()) as {
+        authorized?: boolean;
+        authorizedBy?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.authorized || !data.authorizedBy) {
+        setPinError(data.error || "Enter valid Manager/Owner PIN (demo: 9999)");
+        return null;
+      }
+      setPinError(null);
+      return data.authorizedBy;
+    } catch {
+      setPinError("Unable to verify override PIN.");
       return null;
     }
-    setPinError(null);
-    return mgr.name;
   };
 
   return (
@@ -124,6 +142,9 @@ export default function StaffDashboardPage() {
         unreadCount={unreadCount}
         kitchenQueueCount={activeKitchenCount}
         isSupabaseConfigured={isSupabaseConfigured}
+        syncStatus={syncStatus}
+        pendingSyncCount={pendingSyncCount}
+        onRetrySync={retrySnfSync}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -233,8 +254,13 @@ export default function StaffDashboardPage() {
               const tablePayments = state.payments.filter(
                 (p) => p.tableNumber === table.tableNumber
               );
+              const activeSession = state.sessions.find((s) => s.id === table.activeSessionId);
               const subtotal = tableOrders.reduce((s, o) => s + o.totalBdt, 0);
               const breakdown = calculateBillBreakdown(subtotal, state.settings);
+              const confirmedPaid = tablePayments
+                .filter((p) => p.status === "confirmed")
+                .reduce((s, p) => s + p.amountBdt, 0);
+              const remainingBalance = Math.max(0, breakdown.totalBdt - confirmedPaid);
 
               return (
                 <article
@@ -258,6 +284,20 @@ export default function StaffDashboardPage() {
                               : `${table.capacity} Seats`}
                           </span>
                           <span>· Waiter: {table.assignedWaiter}</span>
+                          {activeSession?.sessionToken && (
+                            <span className="rounded bg-[#EDE5D9] px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold text-[#1E1916]">
+                              Code: {activeSession.sessionToken}
+                            </span>
+                          )}
+                          {table.mergedIntoTable && (
+                            <button
+                              type="button"
+                              onClick={() => unmergeTable(table.tableNumber, table.assignedWaiter)}
+                              className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold text-[#78350F] underline"
+                            >
+                              Merged → T{table.mergedIntoTable} (Unmerge)
+                            </button>
+                          )}
                         </div>
                       </div>
                       <StatusBadge status={hydrated ? table.status : "available"} />
@@ -292,32 +332,40 @@ export default function StaffDashboardPage() {
                                   <span>
                                     {it.quantity}× {it.name} (S{it.seatNumber})
                                   </span>
-                                  {it.itemStatus === "active" && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const mgr = verifyManagerPin();
-                                        if (mgr) {
-                                          voidOrderItem(
-                                            order.id,
-                                            it.id,
-                                            "FOH_VOID",
-                                            table.assignedWaiter,
-                                            mgr
-                                          );
-                                        }
-                                      }}
-                                      className="text-[10px] font-semibold text-[#B91C1C] underline"
-                                    >
-                                      Void
-                                    </button>
-                                  )}
+                                    {it.itemStatus === "active" && (
+                                      <button
+                                        type="button"
+                                        onClick={async () => {
+                                          const mgr = await verifyManagerPin();
+                                          if (mgr) {
+                                            voidOrderItem(
+                                              order.id,
+                                              it.id,
+                                              "FOH_VOID",
+                                              mgr
+                                            );
+                                          }
+                                        }}
+                                        className="text-[10px] font-semibold text-[#B91C1C] underline"
+                                      >
+                                        Void
+                                      </button>
+                                    )}
                                 </li>
                               ))}
                             </ul>
 
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                              {order.status === "ordered" && (
+                              {order.courseStatus === "held" && (
+                                <button
+                                  type="button"
+                                  onClick={() => fireCourse(order.id, table.assignedWaiter)}
+                                  className="inline-flex items-center gap-1 rounded bg-[#B47B2B] px-2 py-1 font-semibold text-white"
+                                >
+                                  Fire Course {order.courseNumber}
+                                </button>
+                              )}
+                              {order.status === "ordered" && order.courseStatus !== "held" && (
                                 <button
                                   type="button"
                                   onClick={() => advanceOrderStatus(order.id, "preparing")}
@@ -466,9 +514,9 @@ export default function StaffDashboardPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                const mgr = verifyManagerPin();
-                                if (mgr) writeOffWalkout(table.tableNumber, mgr, mgr);
+                              onClick={async () => {
+                                const mgr = await verifyManagerPin();
+                                if (mgr) writeOffWalkout(table.tableNumber, mgr, "Walkout write-off");
                               }}
                               className="inline-flex items-center gap-1 rounded border border-[#B91C1C]/40 bg-white px-2 py-1 text-[11px] font-semibold text-[#B91C1C]"
                             >
@@ -515,6 +563,103 @@ export default function StaffDashboardPage() {
                           </button>
                         </div>
                       )}
+
+                    {/* Merge Table & Mixed-Tender Partial Settlement */}
+                    {table.status !== "available" &&
+                      table.status !== "dirty" &&
+                      !table.mergedIntoTable &&
+                      availableTables.length > 0 && (
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <select
+                            value={mergeTarget[table.tableNumber] ?? availableTables[0].tableNumber}
+                            onChange={(e) =>
+                              setMergeTarget((prev) => ({
+                                ...prev,
+                                [table.tableNumber]: Number(e.target.value),
+                              }))
+                            }
+                            className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 text-xs"
+                          >
+                            {availableTables.map((at) => (
+                              <option key={at.tableNumber} value={at.tableNumber}>
+                                Merge +{at.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              mergeTables(
+                                table.tableNumber,
+                                mergeTarget[table.tableNumber] ?? availableTables[0].tableNumber,
+                                table.assignedWaiter
+                              )
+                            }
+                            className="rounded border border-[#B47B2B] bg-[#FEF3C7] px-2.5 py-1 text-xs font-semibold text-[#78350F]"
+                          >
+                            Merge
+                          </button>
+                        </div>
+                      )}
+
+                    {remainingBalance > 0 && (
+                      <div className="flex items-center gap-1.5 pt-1 text-xs">
+                        <input
+                          type="number"
+                          min={1}
+                          max={remainingBalance}
+                          value={partialCashInput[table.tableNumber] ?? ""}
+                          onChange={(e) =>
+                            setPartialCashInput((prev) => ({
+                              ...prev,
+                              [table.tableNumber]: e.target.value,
+                            }))
+                          }
+                          placeholder={`Partial (Bal: ${remainingBalance})`}
+                          className="w-36 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 font-mono-tabular text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const amt = Number(partialCashInput[table.tableNumber] || remainingBalance);
+                            if (amt <= 0) return;
+                            requestPayment({
+                              tableNumber: table.tableNumber,
+                              method: "cash",
+                              splitMode: "by_item",
+                              subtotalBdt: amt,
+                              itemIds: [],
+                              receiptRequested: true,
+                              overrideAmountBdt: amt,
+                            });
+                            setPartialCashInput((prev) => ({ ...prev, [table.tableNumber]: "" }));
+                          }}
+                          className="rounded border border-[#DED4C6] bg-white px-2 py-1 text-[11px] font-semibold hover:border-[#1E1916]"
+                        >
+                          +Cash
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const amt = Number(partialCashInput[table.tableNumber] || remainingBalance);
+                            if (amt <= 0) return;
+                            requestPayment({
+                              tableNumber: table.tableNumber,
+                              method: "pos",
+                              splitMode: "by_item",
+                              subtotalBdt: amt,
+                              itemIds: [],
+                              receiptRequested: true,
+                              overrideAmountBdt: amt,
+                            });
+                            setPartialCashInput((prev) => ({ ...prev, [table.tableNumber]: "" }));
+                          }}
+                          className="rounded border border-[#DED4C6] bg-white px-2 py-1 text-[11px] font-semibold hover:border-[#1E1916]"
+                        >
+                          +POS
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </article>
               );
@@ -594,7 +739,6 @@ export default function StaffDashboardPage() {
                             "paid_out",
                             Number(moveAmount),
                             moveReason,
-                            "",
                             openDrawer.cashierName
                           );
                           setMoveAmount("");
@@ -612,7 +756,6 @@ export default function StaffDashboardPage() {
                             "safe_drop",
                             Number(moveAmount),
                             "SAFE_DROP",
-                            "",
                             openDrawer.cashierName
                           );
                           setMoveAmount("");

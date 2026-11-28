@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CurrencyCode } from "@/lib/types";
+import type { SyncStatus } from "@/lib/sync/types";
 import {
   Bell,
   ChefHat,
   LayoutGrid,
+  Lock,
   QrCode,
+  RefreshCw,
   ShieldCheck,
   UtensilsCrossed,
 } from "lucide-react";
@@ -15,10 +18,13 @@ import {
 interface TopRailProps {
   restaurantName: string;
   currency: CurrencyCode;
-  onCurrencyChange: (c: CurrencyCode) => void;
+  onCurrencyChange?: (c: CurrencyCode) => void;
   unreadCount?: number;
   kitchenQueueCount?: number;
   isSupabaseConfigured: boolean;
+  syncStatus?: SyncStatus;
+  pendingSyncCount?: number;
+  onRetrySync?: () => void;
 }
 
 export function TopRail({
@@ -28,8 +34,39 @@ export function TopRail({
   unreadCount = 0,
   kitchenQueueCount = 0,
   isSupabaseConfigured,
+  syncStatus = "synced",
+  pendingSyncCount = 0,
+  onRetrySync,
 }: TopRailProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const isProtectedSurface =
+    pathname?.startsWith("/staff") ||
+    pathname?.startsWith("/kitchen") ||
+    pathname?.startsWith("/admin");
+
+  const handleLock = async () => {
+    await fetch("/api/auth/pin", { method: "DELETE" });
+    router.push(`/login?next=${encodeURIComponent(pathname || "/staff")}`);
+    router.refresh();
+  };
+
+  const syncLabel = !isSupabaseConfigured
+    ? "LOCAL SYNC"
+    : syncStatus === "conflict"
+      ? "SYNC CONFLICT"
+      : syncStatus === "offline_queued"
+        ? `OFFLINE · ${pendingSyncCount} QUEUED`
+        : syncStatus === "syncing"
+          ? "SYNCING..."
+          : "POSTGRES LIVE";
+
+  const syncStyle =
+    syncStatus === "conflict"
+      ? "border-rose-500/60 bg-rose-950/60 text-rose-200"
+      : syncStatus === "offline_queued"
+        ? "border-amber-500/60 bg-amber-950/60 text-amber-200"
+        : "border-[#3E342D] bg-[#2C2520] text-[#E5D7C4]";
 
   return (
     <header className="sticky top-0 z-30 border-b-2 border-[#B47B2B] bg-[#1E1916] text-[#FAF7F2]">
@@ -43,9 +80,15 @@ export function TopRail({
               {restaurantName}
             </span>
           </Link>
-          <span className="hidden rounded border border-[#3E342D] bg-[#2C2520] px-2 py-0.5 font-mono-tabular text-[11px] text-[#E5D7C4] lg:inline-block">
-            {isSupabaseConfigured ? "SUPABASE LIVE" : "LOCAL SYNC"}
-          </span>
+          <button
+            type="button"
+            onClick={onRetrySync}
+            title={onRetrySync ? "Click to flush pending sync queue" : undefined}
+            className={`hidden items-center gap-1.5 rounded border px-2 py-0.5 font-mono-tabular text-[11px] lg:inline-flex ${syncStyle}`}
+          >
+            {syncStatus === "syncing" && <RefreshCw className="h-3 w-3 animate-spin" />}
+            <span>{syncLabel}</span>
+          </button>
         </div>
 
         <nav className="flex flex-wrap items-center gap-1 sm:gap-1.5">
@@ -110,23 +153,38 @@ export function TopRail({
         </nav>
 
         <div className="flex items-center gap-2">
-          <span className="hidden text-xs text-[#C9BFB5] sm:inline">Currency</span>
-          <div className="inline-flex rounded border border-[#3E342D] bg-[#2C2520] p-0.5">
-            {(["BDT", "USD"] as CurrencyCode[]).map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => onCurrencyChange(c)}
-                className={`rounded px-2.5 py-1 font-mono-tabular text-xs font-semibold transition-colors ${
-                  currency === c
-                    ? "bg-[#B47B2B] text-[#1E1916]"
-                    : "text-[#E5D7C4] hover:text-white"
-                }`}
-              >
-                {c === "BDT" ? "৳ BDT" : "$ USD"}
-              </button>
-            ))}
-          </div>
+          {onCurrencyChange && (
+            <>
+              <span className="hidden text-xs text-[#C9BFB5] sm:inline">Currency</span>
+              <div className="inline-flex rounded border border-[#3E342D] bg-[#2C2520] p-0.5">
+                {(["BDT", "USD"] as CurrencyCode[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => onCurrencyChange(c)}
+                    className={`rounded px-2.5 py-1 font-mono-tabular text-xs font-semibold transition-colors ${
+                      currency === c
+                        ? "bg-[#B47B2B] text-[#1E1916]"
+                        : "text-[#E5D7C4] hover:text-white"
+                    }`}
+                  >
+                    {c === "BDT" ? "৳ BDT" : "$ USD"}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {isProtectedSurface && (
+            <button
+              type="button"
+              onClick={handleLock}
+              className="inline-flex items-center gap-1 rounded border border-[#3E342D] bg-[#2C2520] px-2.5 py-1.5 text-xs font-semibold text-[#E5D7C4] transition-colors hover:bg-[#3E342D] hover:text-white"
+              title="Lock surface & switch PIN"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Lock</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

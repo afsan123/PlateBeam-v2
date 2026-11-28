@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TopRail } from "@/components/TopRail";
 import { usePlateBeamStore } from "@/lib/store";
 import { KitchenStation } from "@/lib/types";
@@ -11,8 +11,10 @@ import {
   ChefHat,
   Clock,
   Flame,
+  History,
   RotateCcw,
   Utensils,
+  X,
 } from "lucide-react";
 
 const STATIONS: Array<{ id: "all" | KitchenStation; label: string }> = [
@@ -29,10 +31,15 @@ export default function KitchenKdsPage() {
     state,
     hydrated,
     isSupabaseConfigured,
+    syncStatus,
+    pendingSyncCount,
+    retrySnfSync,
     setCurrency,
     bumpStationItem,
     undoBumpItem,
     advanceOrderStatus,
+    fireCourse,
+    recallOrder,
     triggerRefire,
     toggleItem86,
     toggleIngredient86,
@@ -40,6 +47,7 @@ export default function KitchenKdsPage() {
 
   const [stationFilter, setStationFilter] = useState<"all" | KitchenStation>("all");
   const [show86Panel, setShow86Panel] = useState(false);
+  const recallDialogRef = useRef<HTMLDialogElement>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [undoToast, setUndoToast] = useState<{
     orderId: string;
@@ -58,11 +66,20 @@ export default function KitchenKdsPage() {
     return () => clearTimeout(t);
   }, [undoToast]);
 
+  const heldOrders = useMemo(
+    () =>
+      state.orders.filter(
+        (o) => o.courseStatus === "held" && o.status !== "served"
+      ),
+    [state.orders]
+  );
+
   const activeOrders = useMemo(
     () =>
       state.orders.filter(
         (o) =>
           o.status !== "served" &&
+          o.courseStatus !== "held" &&
           o.items.some(
             (i) =>
               i.itemStatus === "active" &&
@@ -74,6 +91,14 @@ export default function KitchenKdsPage() {
 
   const readyOrders = useMemo(
     () => state.orders.filter((o) => o.status === "ready"),
+    [state.orders]
+  );
+
+  const bumpedHistoryOrders = useMemo(
+    () =>
+      state.orders
+        .filter((o) => o.status === "served" || o.courseStatus === "bumped")
+        .slice(0, 20),
     [state.orders]
   );
 
@@ -118,6 +143,9 @@ export default function KitchenKdsPage() {
         unreadCount={unreadCount}
         kitchenQueueCount={activeOrders.length}
         isSupabaseConfigured={isSupabaseConfigured}
+        syncStatus={syncStatus}
+        pendingSyncCount={pendingSyncCount}
+        onRetrySync={retrySnfSync}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
@@ -133,19 +161,63 @@ export default function KitchenKdsPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShow86Panel((v) => !v)}
-            className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-bold transition-colors ${
-              show86Panel
-                ? "border-[#B91C1C] bg-[#B91C1C] text-white"
-                : "border-[#3E342D] bg-[#2C2520] text-[#FAF7F2] hover:border-[#B47B2B]"
-            }`}
-          >
-            <Ban className="h-4 w-4" />
-            86 Stock Control ({state.menuItems.filter((m) => !m.available).length} Out)
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => recallDialogRef.current?.showModal()}
+              className="inline-flex items-center gap-2 rounded-md border border-[#3E342D] bg-[#2C2520] px-3.5 py-2 text-xs font-bold text-[#FAF7F2] transition-colors hover:border-[#B47B2B]"
+            >
+              <History className="h-4 w-4 text-[#B47B2B]" />
+              Recall ({bumpedHistoryOrders.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShow86Panel((v) => !v)}
+              className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-xs font-bold transition-colors ${
+                show86Panel
+                  ? "border-[#B91C1C] bg-[#B91C1C] text-white"
+                  : "border-[#3E342D] bg-[#2C2520] text-[#FAF7F2] hover:border-[#B47B2B]"
+              }`}
+            >
+              <Ban className="h-4 w-4" />
+              86 Stock Control ({state.menuItems.filter((m) => !m.available).length} Out)
+            </button>
+          </div>
         </div>
+
+        {/* Held Courses Strip */}
+        {heldOrders.length > 0 && (
+          <section className="mt-4 rounded-lg border border-[#B47B2B]/50 bg-[#1E1916] p-3">
+            <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
+              <span>Held Courses (Excluded from Active & All-Day)</span>
+              <span>{heldOrders.length} held</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {heldOrders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="flex items-center gap-3 rounded border border-[#3E342D] bg-[#2C2520] px-3 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-mono-tabular font-bold text-[#FAF7F2]">
+                      Table {String(ord.tableNumber).padStart(2, "0")} · Course {ord.courseNumber}
+                    </span>
+                    <div className="text-[11px] text-[#C9BFB5]">
+                      {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fireCourse(ord.id, "Expo")}
+                    className="rounded bg-[#B47B2B] px-2.5 py-1 text-xs font-bold text-[#1E1916] hover:bg-[#9E6A22]"
+                  >
+                    Fire Course
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Undo Bump Accessible Region */}
         {undoToast && (
@@ -453,6 +525,73 @@ export default function KitchenKdsPage() {
           </section>
         )}
       </main>
+
+      {/* KDS Recall History Drawer (Native <dialog>) */}
+      <dialog
+        ref={recallDialogRef}
+        closedby="any"
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientX < rect.left ||
+            e.clientX > rect.right ||
+            e.clientY < rect.top ||
+            e.clientY > rect.bottom
+          ) {
+            recallDialogRef.current?.close();
+          }
+        }}
+        className="m-auto w-full max-w-lg rounded-xl border border-[#3E342D] bg-[#1E1916] p-5 text-[#FAF7F2] shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-[#2C2520] pb-3">
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <History className="h-4 w-4 text-[#B47B2B]" />
+            Recall Bumped / Served Tickets
+          </h2>
+          <button
+            type="button"
+            onClick={() => recallDialogRef.current?.close()}
+            aria-label="Close recall drawer"
+            className="rounded p-1 text-[#C9BFB5] hover:bg-[#2C2520] hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 max-h-80 space-y-2 overflow-y-auto">
+          {bumpedHistoryOrders.length === 0 ? (
+            <p className="py-6 text-center text-xs text-[#C9BFB5]">
+              No bumped or served tickets yet this shift.
+            </p>
+          ) : (
+            bumpedHistoryOrders.map((ord) => (
+              <div
+                key={ord.id}
+                className="flex items-center justify-between gap-3 rounded border border-[#3E342D] bg-[#2C2520] p-3 text-xs"
+              >
+                <div>
+                  <div className="font-mono-tabular font-bold">
+                    Table {String(ord.tableNumber).padStart(2, "0")} · #{ord.id.slice(-4)}
+                  </div>
+                  <div className="mt-0.5 text-[#C9BFB5]">
+                    {ord.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    recallOrder(ord.id, "Expo");
+                    recallDialogRef.current?.close();
+                  }}
+                  className="shrink-0 rounded bg-[#B47B2B] px-3 py-1.5 font-bold text-[#1E1916] hover:bg-[#9E6A22]"
+                >
+                  Recall to KDS
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </dialog>
     </div>
   );
 }

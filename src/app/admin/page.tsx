@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TopRail } from "@/components/TopRail";
 import { formatMoney } from "@/lib/seed-data";
 import { usePlateBeamStore } from "@/lib/store";
-import { StaffRole, StaffUser } from "@/lib/types";
+import { KitchenStation, MenuItem, StaffRole, StaffUser } from "@/lib/types";
 import {
+  BarChart3,
+  Clock,
   FileText,
   KeyRound,
   Lock,
@@ -13,20 +15,30 @@ import {
   Receipt,
   Settings,
   ShieldCheck,
+  Trash2,
   TrendingUp,
   Users,
 } from "lucide-react";
 
-type AdminTab = "settings" | "menu" | "staff" | "zreports" | "audit";
+type AdminTab = "settings" | "menu" | "analytics" | "staff" | "zreports" | "audit";
 
 export default function AdminDashboardPage() {
   const {
     state,
     isSupabaseConfigured,
+    syncStatus,
+    pendingSyncCount,
+    retrySnfSync,
     setCurrency,
     updateSettings,
     toggleItem86,
     toggleIngredient86,
+    upsertMenuItem,
+    deleteMenuItem,
+    restockIngredient,
+    upsertRecipeBom,
+    removeRecipeBom,
+    toggleDaypart,
     upsertStaffUser,
     generateZReport,
   } = usePlateBeamStore();
@@ -41,14 +53,81 @@ export default function AdminDashboardPage() {
   const [vatDraft, setVatDraft] = useState(String(state.settings.vatPct));
   const [scDraft, setScDraft] = useState(String(state.settings.serviceChargePct));
   const [cutoffDraft, setCutoffDraft] = useState(String(state.settings.businessDayCutoffHour));
+  const [snfMaxDraft, setSnfMaxDraft] = useState(String(state.settings.snfMaxTxnBdt ?? 15000));
   const [savedBanner, setSavedBanner] = useState(false);
+
+  // New Menu Item form
+  const [newDishName, setNewDishName] = useState("");
+  const [newDishCategory, setNewDishCategory] = useState<MenuItem["category"]>("Mains");
+  const [newDishPrice, setNewDishPrice] = useState("650");
+  const [newDishCost, setNewDishCost] = useState("240");
+  const [newDishStation, setNewDishStation] = useState<KitchenStation>("mains");
+
+  // New BOM link form
+  const [bomMenuId, setBomMenuId] = useState(state.menuItems[0]?.id ?? "");
+  const [bomIngId, setBomIngId] = useState(state.ingredients[0]?.id ?? "");
+  const [bomQty, setBomQty] = useState("1");
 
   // New staff form
   const [newStaffName, setNewStaffName] = useState("");
   const [newStaffRole, setNewStaffRole] = useState<StaffRole>("waiter");
   const [newStaffPin, setNewStaffPin] = useState("");
 
+  useEffect(() => {
+    fetch("/api/auth/pin")
+      .then((r) => r.json())
+      .then((data: { authenticated?: boolean; user?: { id: string; name: string; role: StaffRole; station?: KitchenStation | "expo" | null } }) => {
+        if (data.authenticated && data.user) {
+          setAuthUser({
+            id: data.user.id,
+            name: data.user.name,
+            role: data.user.role,
+            pinCode: "****",
+            station: data.user.station ?? null,
+            active: true,
+          });
+          setNameDraft(state.settings.name);
+          setVatDraft(String(state.settings.vatPct));
+          setScDraft(String(state.settings.serviceChargePct));
+          setCutoffDraft(String(state.settings.businessDayCutoffHour));
+          setSnfMaxDraft(String(state.settings.snfMaxTxnBdt ?? 15000));
+          if (data.user.role === "auditor") setTab("zreports");
+        }
+      })
+      .catch(() => {});
+  }, [state.settings.businessDayCutoffHour, state.settings.name, state.settings.serviceChargePct, state.settings.snfMaxTxnBdt, state.settings.vatPct]);
+
   const isReadOnlyAuditor = authUser?.role === "auditor";
+
+  const menuEngineering = useMemo(() => {
+    const qtyByItem = new Map<string, number>();
+    for (const o of state.orders) {
+      for (const it of o.items) {
+        if (it.itemStatus === "cancelled" || it.itemStatus === "voided") continue;
+        qtyByItem.set(it.menuItemId, (qtyByItem.get(it.menuItemId) ?? 0) + it.quantity);
+      }
+    }
+    const rows = state.menuItems.map((m) => {
+      const qty = qtyByItem.get(m.id) ?? 0;
+      const margin = m.priceBdt - m.costBdt;
+      return { item: m, qty, margin, totalProfit: qty * margin };
+    });
+    const avgQty = rows.reduce((s, r) => s + r.qty, 0) / Math.max(1, rows.length);
+    const avgMargin = rows.reduce((s, r) => s + r.margin, 0) / Math.max(1, rows.length);
+    return rows.map((r) => {
+      const highPop = r.qty >= avgQty && r.qty > 0;
+      const highMargin = r.margin >= avgMargin;
+      const quadrant =
+        highPop && highMargin
+          ? "Star"
+          : highPop && !highMargin
+            ? "Plow-horse"
+            : !highPop && highMargin
+              ? "Puzzle"
+              : "Dog";
+      return { ...r, quadrant };
+    });
+  }, [state.menuItems, state.orders]);
 
   const unreadCount = useMemo(
     () => state.notifications.filter((n) => !n.read).length,
@@ -99,9 +178,32 @@ export default function AdminDashboardPage() {
       vatPct: Math.max(0, Number(vatDraft) || 0),
       serviceChargePct: Math.max(0, Number(scDraft) || 0),
       businessDayCutoffHour: Math.min(23, Math.max(0, Number(cutoffDraft) || 4)),
+      snfMaxTxnBdt: Math.max(0, Number(snfMaxDraft) || 15000),
     });
     setSavedBanner(true);
     setTimeout(() => setSavedBanner(false), 3000);
+  };
+
+  const handleCreateDish = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isReadOnlyAuditor || !newDishName.trim()) return;
+    const id = `dish-${Date.now().toString(36)}`;
+    upsertMenuItem({
+      id,
+      name: newDishName.trim(),
+      description: "Chef-crafted house special.",
+      category: newDishCategory,
+      priceBdt: Math.max(10, Number(newDishPrice) || 500),
+      costBdt: Math.max(0, Number(newDishCost) || 200),
+      prepMinutes: 12,
+      available: true,
+      station: newDishStation,
+      course: newDishCategory === "Starters" ? "starter" : newDishCategory === "Beverages" ? "beverage" : newDishCategory === "Desserts" ? "dessert" : "main",
+      allergenTags: [],
+      modifierGroups: [],
+      dayparts: [],
+    });
+    setNewDishName("");
   };
 
   const handleAddStaff = (e: React.FormEvent) => {
@@ -128,6 +230,9 @@ export default function AdminDashboardPage() {
         unreadCount={unreadCount}
         kitchenQueueCount={activeKitchenCount}
         isSupabaseConfigured={isSupabaseConfigured}
+        syncStatus={syncStatus}
+        pendingSyncCount={pendingSyncCount}
+        onRetrySync={retrySnfSync}
       />
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -243,6 +348,7 @@ export default function AdminDashboardPage() {
                 [
                   { id: "settings", label: "Tax & Restaurant Policy", Icon: Settings },
                   { id: "menu", label: "Menu & Recipe BOM", Icon: TrendingUp },
+                  { id: "analytics", label: "Dayparts & Analytics", Icon: BarChart3 },
                   { id: "staff", label: "Staff & PIN RBAC", Icon: Users },
                   { id: "zreports", label: "Z-Reports & Drawers", Icon: Receipt },
                   { id: "audit", label: "Immutable Audit Log", Icon: FileText },
@@ -324,6 +430,20 @@ export default function AdminDashboardPage() {
                       />
                     </div>
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#5C5046]">
+                      Offline SnF POS Floor Limit (BDT)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="500"
+                      disabled={isReadOnlyAuditor}
+                      value={snfMaxDraft}
+                      onChange={(e) => setSnfMaxDraft(e.target.value)}
+                      className="mt-1 w-full rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-sm disabled:opacity-60"
+                    />
+                  </div>
                   {!isReadOnlyAuditor && (
                     <button
                       type="submit"
@@ -341,34 +461,246 @@ export default function AdminDashboardPage() {
               )}
 
               {tab === "menu" && (
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="space-y-6">
+                  {!isReadOnlyAuditor && (
+                    <form
+                      onSubmit={handleCreateDish}
+                      className="grid gap-3 rounded-lg border border-[#DED4C6] bg-white p-4 sm:grid-cols-6"
+                    >
+                      <input
+                        type="text"
+                        required
+                        value={newDishName}
+                        onChange={(e) => setNewDishName(e.target.value)}
+                        placeholder="New dish name..."
+                        className="sm:col-span-2 rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-1.5 text-xs"
+                      />
+                      <select
+                        value={newDishCategory}
+                        onChange={(e) => setNewDishCategory(e.target.value as MenuItem["category"])}
+                        className="rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1.5 text-xs"
+                      >
+                        {(["Starters", "Grills", "Mains", "Beverages", "Desserts"] as const).map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={10}
+                        value={newDishPrice}
+                        onChange={(e) => setNewDishPrice(e.target.value)}
+                        placeholder="Price BDT"
+                        className="rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1.5 font-mono-tabular text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={newDishCost}
+                        onChange={(e) => setNewDishCost(e.target.value)}
+                        placeholder="Cost BDT"
+                        className="rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1.5 font-mono-tabular text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex items-center justify-center gap-1 rounded bg-[#B47B2B] px-3 py-1.5 text-xs font-bold text-[#1E1916]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Dish
+                      </button>
+                    </form>
+                  )}
+
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
+                      <h2 className="mb-3 text-sm font-bold">Menu Items & Live Availability</h2>
+                      <div className="space-y-2">
+                        {state.menuItems.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex items-center justify-between gap-2 rounded border border-[#EDE5D9] bg-[#FAF7F2] px-3 py-2 text-xs"
+                          >
+                            <div>
+                              <div className="font-bold">{m.name}</div>
+                              <div className="text-[#5C5046]">
+                                {m.category} · {m.station} · Price:{" "}
+                                {formatMoney(m.priceBdt, state.settings.currency)} · Cost:{" "}
+                                {formatMoney(m.costBdt, state.settings.currency)}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isReadOnlyAuditor}
+                                onClick={() => toggleItem86(m.id, authUser.name)}
+                                className={`rounded px-2.5 py-1 font-bold disabled:opacity-50 ${
+                                  m.available
+                                    ? "bg-[#2D6A4F] text-white"
+                                    : "bg-[#B91C1C] text-white"
+                                }`}
+                              >
+                                {m.available ? "Available" : "86'd"}
+                              </button>
+                              {!isReadOnlyAuditor && (
+                                <button
+                                  type="button"
+                                  aria-label={`Delete ${m.name}`}
+                                  onClick={() => deleteMenuItem(m.id)}
+                                  className="rounded border border-[#DED4C6] bg-white p-1 text-[#B91C1C] hover:bg-[#FEE2E2]"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section className="rounded-lg border border-[#DED4C6] bg-white p-4 space-y-5">
+                      <div>
+                        <h2 className="mb-3 text-sm font-bold">
+                          Ingredient Stock (Auto-86 Cascade)
+                        </h2>
+                        <div className="space-y-2">
+                          {state.ingredients.map((ing) => (
+                            <div
+                              key={ing.id}
+                              className="flex items-center justify-between gap-2 rounded border border-[#EDE5D9] bg-[#FAF7F2] px-3 py-2 text-xs"
+                            >
+                              <div>
+                                <div className="font-bold">{ing.name}</div>
+                                <div className="font-mono-tabular text-[#5C5046]">
+                                  Remaining: {ing.stockQty} {ing.unit}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                {!isReadOnlyAuditor && (
+                                  <button
+                                    type="button"
+                                    onClick={() => restockIngredient(ing.id, 10)}
+                                    className="rounded border border-[#DED4C6] bg-white px-2 py-1 font-mono-tabular font-semibold hover:border-[#1E1916]"
+                                  >
+                                    +10
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={isReadOnlyAuditor}
+                                  onClick={() => toggleIngredient86(ing.id, authUser.name)}
+                                  className={`rounded px-2.5 py-1 font-bold disabled:opacity-50 ${
+                                    !ing.is86d ? "bg-[#1E1916] text-white" : "bg-[#B91C1C] text-white"
+                                  }`}
+                                >
+                                  {ing.is86d ? "86 Cascade Active" : "In Stock"}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="border-t border-[#EDE5D9] pt-4">
+                        <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#5C5046]">
+                          Recipe BOM Links ({state.recipeBom.length})
+                        </h3>
+                        {!isReadOnlyAuditor && (
+                          <div className="mb-2 flex flex-wrap gap-1.5 text-xs">
+                            <select
+                              value={bomMenuId}
+                              onChange={(e) => setBomMenuId(e.target.value)}
+                              className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1"
+                            >
+                              {state.menuItems.map((m) => (
+                                <option key={m.id} value={m.id}>{m.name}</option>
+                              ))}
+                            </select>
+                            <select
+                              value={bomIngId}
+                              onChange={(e) => setBomIngId(e.target.value)}
+                              className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1"
+                            >
+                              {state.ingredients.map((i) => (
+                                <option key={i.id} value={i.id}>{i.name}</option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min={0.1}
+                              step="0.5"
+                              value={bomQty}
+                              onChange={(e) => setBomQty(e.target.value)}
+                              className="w-16 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 font-mono-tabular"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!bomMenuId || !bomIngId) return;
+                                upsertRecipeBom({
+                                  menuItemId: bomMenuId,
+                                  ingredientId: bomIngId,
+                                  qtyPerServing: Math.max(0.1, Number(bomQty) || 1),
+                                });
+                              }}
+                              className="rounded bg-[#1E1916] px-2.5 py-1 font-bold text-white"
+                            >
+                              Link
+                            </button>
+                          </div>
+                        )}
+                        <div className="max-h-36 space-y-1 overflow-y-auto text-[11px]">
+                          {state.recipeBom.map((b) => {
+                            const mName = state.menuItems.find((m) => m.id === b.menuItemId)?.name ?? b.menuItemId;
+                            const iName = state.ingredients.find((i) => i.id === b.ingredientId)?.name ?? b.ingredientId;
+                            return (
+                              <div key={`${b.menuItemId}:${b.ingredientId}`} className="flex items-center justify-between rounded bg-[#FAF7F2] px-2 py-1">
+                                <span>{mName} → {b.qtyPerServing}× {iName}</span>
+                                {!isReadOnlyAuditor && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeRecipeBom(b.menuItemId, b.ingredientId)}
+                                    className="text-[#B91C1C] underline"
+                                  >
+                                    Unlink
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              )}
+
+              {tab === "analytics" && (
+                <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
                   <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
-                    <h2 className="mb-3 text-sm font-bold">Menu Items & Live Availability</h2>
+                    <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+                      <Clock className="h-4 w-4 text-[#B47B2B]" />
+                      Daypart Schedules
+                    </h2>
                     <div className="space-y-2">
-                      {state.menuItems.map((m) => (
+                      {state.daypartSchedules.map((dp) => (
                         <div
-                          key={m.id}
+                          key={dp.id}
                           className="flex items-center justify-between rounded border border-[#EDE5D9] bg-[#FAF7F2] px-3 py-2 text-xs"
                         >
                           <div>
-                            <div className="font-bold">{m.name}</div>
-                            <div className="text-[#5C5046]">
-                              Station: {m.station} · Price:{" "}
-                              {formatMoney(m.priceBdt, state.settings.currency)} · Cost:{" "}
-                              {formatMoney(m.costBdt, state.settings.currency)}
+                            <div className="font-bold">{dp.name}</div>
+                            <div className="font-mono-tabular text-[#5C5046]">
+                              {dp.startTime} – {dp.endTime} · {dp.graceWindowMinutes}m grace
                             </div>
                           </div>
                           <button
                             type="button"
                             disabled={isReadOnlyAuditor}
-                            onClick={() => toggleItem86(m.id, authUser.name)}
+                            onClick={() => toggleDaypart(dp.id)}
                             className={`rounded px-2.5 py-1 font-bold disabled:opacity-50 ${
-                              m.available
-                                ? "bg-[#2D6A4F] text-white"
-                                : "bg-[#B91C1C] text-white"
+                              dp.active ? "bg-[#2D6A4F] text-white" : "bg-[#DED4C6] text-[#5C5046]"
                             }`}
                           >
-                            {m.available ? "Available" : "86'd"}
+                            {dp.active ? "Active" : "Paused"}
                           </button>
                         </div>
                       ))}
@@ -376,33 +708,51 @@ export default function AdminDashboardPage() {
                   </section>
 
                   <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
-                    <h2 className="mb-3 text-sm font-bold">
-                      Ingredient Stock (Auto-86 Cascade)
+                    <h2 className="mb-3 flex items-center gap-2 text-sm font-bold">
+                      <BarChart3 className="h-4 w-4 text-[#B47B2B]" />
+                      Menu Engineering Matrix (Popularity × Margin)
                     </h2>
-                    <div className="space-y-2">
-                      {state.ingredients.map((ing) => (
-                        <div
-                          key={ing.id}
-                          className="flex items-center justify-between rounded border border-[#EDE5D9] bg-[#FAF7F2] px-3 py-2 text-xs"
-                        >
-                          <div>
-                            <div className="font-bold">{ing.name}</div>
-                            <div className="font-mono-tabular text-[#5C5046]">
-                              Remaining: {ing.stockQty} {ing.unit}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={isReadOnlyAuditor}
-                            onClick={() => toggleIngredient86(ing.id, authUser.name)}
-                            className={`rounded px-2.5 py-1 font-bold disabled:opacity-50 ${
-                              !ing.is86d ? "bg-[#1E1916] text-white" : "bg-[#B91C1C] text-white"
-                            }`}
-                          >
-                            {ing.is86d ? "86 Cascade Active" : "In Stock"}
-                          </button>
-                        </div>
-                      ))}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-[#DED4C6] text-[#5C5046]">
+                            <th scope="col" className="py-2">Dish</th>
+                            <th scope="col" className="py-2">Sold</th>
+                            <th scope="col" className="py-2">Unit Margin</th>
+                            <th scope="col" className="py-2">Total Profit</th>
+                            <th scope="col" className="py-2">Quadrant</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {menuEngineering.map((row) => (
+                            <tr key={row.item.id} className="border-b border-[#EDE5D9]">
+                              <td className="py-2 font-semibold">{row.item.name}</td>
+                              <td className="py-2 font-mono-tabular">{row.qty}</td>
+                              <td className="py-2 font-mono-tabular">
+                                {formatMoney(row.margin, state.settings.currency)}
+                              </td>
+                              <td className="py-2 font-mono-tabular font-bold">
+                                {formatMoney(row.totalProfit, state.settings.currency)}
+                              </td>
+                              <td className="py-2">
+                                <span
+                                  className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                                    row.quadrant === "Star"
+                                      ? "bg-[#FEF3C7] text-[#78350F]"
+                                      : row.quadrant === "Plow-horse"
+                                        ? "bg-[#E0F2FE] text-[#075985]"
+                                        : row.quadrant === "Puzzle"
+                                          ? "bg-[#EDE9FE] text-[#5B21B6]"
+                                          : "bg-[#F3F4F6] text-[#4B5563]"
+                                  }`}
+                                >
+                                  {row.quadrant}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </section>
                 </div>

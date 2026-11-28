@@ -5,7 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import { ModifierDialog } from "@/components/ModifierDialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import { calculateBillBreakdown, formatMoney } from "@/lib/seed-data";
-import { usePlateBeamStore } from "@/lib/store";
+import {
+  getActiveDaypart,
+  isItemInActiveDaypart,
+  usePlateBeamStore,
+} from "@/lib/store";
 import {
   AllergySeverity,
   MenuItem,
@@ -20,11 +24,13 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  Copy,
   CreditCard,
   Lock,
   Minus,
   Plus,
   Receipt,
+  Share2,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -56,18 +62,26 @@ interface CartEntry {
   allergyNote: string;
 }
 
-export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
+export function CustomerTablePortal({
+  tableNumber,
+  initialToken = null,
+}: {
+  tableNumber: number;
+  initialToken?: string | null;
+}) {
   const {
     state,
     hydrated,
     checkInTable,
+    addToGroupCart,
+    adjustGroupCartQty,
     placeOrder,
     selfCancelOrderItem,
     callWaiter,
     requestPayment,
   } = usePlateBeamStore();
 
-  const table = useMemo(
+  const rawTable = useMemo(
     () =>
       state.tables.find((t) => t.tableNumber === tableNumber) ?? {
         tableNumber,
@@ -82,18 +96,34 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
     [state.tables, tableNumber]
   );
 
+  const effectiveTableNumber = rawTable.mergedIntoTable ?? tableNumber;
+  const table = useMemo(
+    () =>
+      state.tables.find((t) => t.tableNumber === effectiveTableNumber) ?? rawTable,
+    [state.tables, effectiveTableNumber, rawTable]
+  );
+
+  const activeSession = useMemo(
+    () => state.sessions.find((s) => s.id === table.activeSessionId) ?? null,
+    [state.sessions, table.activeSessionId]
+  );
+
   const [selectedGuests, setSelectedGuests] = useState<number>(Math.min(4, table.capacity));
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]>("All");
-  const [cart, setCart] = useState<CartEntry[]>([]);
   const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
   const [view, setView] = useState<"menu" | "bill">("menu");
   const [waiterPanelOpen, setWaiterPanelOpen] = useState(false);
   const [waiterToast, setWaiterToast] = useState<string | null>(null);
   const [selectedPayMethod, setSelectedPayMethod] = useState<PaymentMethod>("digital");
   const [splitMode, setSplitMode] = useState<SplitMode>("full");
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [holdSecondaryCourses, setHoldSecondaryCourses] = useState(false);
   const [tipPct, setTipPct] = useState<number>(0);
   const [digitalChannel, setDigitalChannel] = useState<"bKash" | "Nagad" | "Card">("bKash");
   const [digitalProcessing, setDigitalProcessing] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
+  const [verifiedToken, setVerifiedToken] = useState<string | null>(initialToken);
+  const [shareCopied, setShareCopied] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -101,20 +131,50 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
     return () => clearInterval(t);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const key = `pb_table_token_${effectiveTableNumber}`;
+    if (initialToken) {
+      window.localStorage.setItem(key, initialToken.toUpperCase());
+      setVerifiedToken(initialToken.toUpperCase());
+      return;
+    }
+    const saved = window.localStorage.getItem(key);
+    if (saved) setVerifiedToken(saved.toUpperCase());
+  }, [effectiveTableNumber, initialToken]);
+
+  const groupCart = useMemo(
+    () => state.groupCart.filter((c) => c.tableNumber === effectiveTableNumber),
+    [state.groupCart, effectiveTableNumber]
+  );
+
   const tableOrders = useMemo(
-    () => state.orders.filter((o) => o.tableNumber === tableNumber),
-    [state.orders, tableNumber]
+    () => state.orders.filter((o) => o.tableNumber === effectiveTableNumber),
+    [state.orders, effectiveTableNumber]
   );
 
   const activeCalls = useMemo(
-    () => state.waiterCalls.filter((c) => c.tableNumber === tableNumber && c.status !== "resolved"),
-    [state.waiterCalls, tableNumber]
+    () =>
+      state.waiterCalls.filter(
+        (c) => c.tableNumber === effectiveTableNumber && c.status !== "resolved"
+      ),
+    [state.waiterCalls, effectiveTableNumber]
   );
 
   const tablePayments = useMemo(
-    () => state.payments.filter((p) => p.tableNumber === tableNumber),
-    [state.payments, tableNumber]
+    () => state.payments.filter((p) => p.tableNumber === effectiveTableNumber),
+    [state.payments, effectiveTableNumber]
   );
+
+  const paidItemIdSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of tablePayments) {
+      if (p.status === "confirmed") {
+        for (const id of p.itemIds) set.add(id);
+      }
+    }
+    return set;
+  }, [tablePayments]);
 
   const orderedSubtotalBdt = useMemo(
     () => tableOrders.reduce((sum, o) => sum + o.totalBdt, 0),
@@ -129,12 +189,32 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
     [tablePayments]
   );
 
+  const selectedItemsSubtotalBdt = useMemo(() => {
+    if (splitMode !== "by_item") return orderedSubtotalBdt;
+    let sum = 0;
+    for (const ord of tableOrders) {
+      for (const it of ord.items) {
+        if (
+          selectedItemIds.includes(it.id) &&
+          it.itemStatus !== "cancelled" &&
+          it.itemStatus !== "voided" &&
+          !paidItemIdSet.has(it.id)
+        ) {
+          sum += (it.unitPriceBdt + it.modifierUpchargeBdt) * it.quantity;
+        }
+      }
+    }
+    return sum;
+  }, [orderedSubtotalBdt, paidItemIdSet, selectedItemIds, splitMode, tableOrders]);
+
   const billBreakdown = useMemo(() => {
-    const tipBdt = Math.round((orderedSubtotalBdt * tipPct) / 100);
-    return calculateBillBreakdown(orderedSubtotalBdt, state.settings, 0, tipBdt);
-  }, [orderedSubtotalBdt, state.settings, tipPct]);
+    const baseSub = splitMode === "by_item" ? selectedItemsSubtotalBdt : orderedSubtotalBdt;
+    const tipBdt = Math.round((baseSub * tipPct) / 100);
+    return calculateBillBreakdown(baseSub, state.settings, 0, tipBdt);
+  }, [orderedSubtotalBdt, selectedItemsSubtotalBdt, splitMode, state.settings, tipPct]);
 
   const dueNowBdt = useMemo(() => {
+    if (splitMode === "by_item") return billBreakdown.totalBdt;
     const remaining = Math.max(0, billBreakdown.totalBdt - alreadyPaidBdt);
     if (splitMode === "equal" && table.guestCount > 1) {
       return Math.ceil(remaining / table.guestCount);
@@ -144,24 +224,32 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
 
   const cartTotalBdt = useMemo(
     () =>
-      cart.reduce(
-        (sum, c) => sum + (c.item.priceBdt + c.modifierUpchargeBdt) * c.quantity,
-        0
-      ),
-    [cart]
+      groupCart.reduce((sum, c) => {
+        const m = state.menuItems.find((x) => x.id === c.menuItemId);
+        const modUp = c.selectedModifiers.reduce((s, mod) => s + mod.upchargeBdt, 0);
+        return sum + ((m?.priceBdt ?? 0) + modUp) * c.quantity;
+      }, 0),
+    [groupCart, state.menuItems]
   );
 
   const cartCount = useMemo(
-    () => cart.reduce((sum, c) => sum + c.quantity, 0),
-    [cart]
+    () => groupCart.reduce((sum, c) => sum + c.quantity, 0),
+    [groupCart]
+  );
+
+  const activeDaypart = useMemo(
+    () => getActiveDaypart(state.daypartSchedules),
+    [state.daypartSchedules]
   );
 
   const filteredMenu = useMemo(
     () =>
-      activeCategory === "All"
-        ? state.menuItems
-        : state.menuItems.filter((m) => m.category === activeCategory),
-    [activeCategory, state.menuItems]
+      state.menuItems.filter((m) => {
+        const catOk = activeCategory === "All" || m.category === activeCategory;
+        const dpOk = isItemInActiveDaypart(m, activeDaypart);
+        return catOk && dpOk;
+      }),
+    [activeCategory, activeDaypart, state.menuItems]
   );
 
   const handleAddConfiguredItem = (payload: {
@@ -175,8 +263,18 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
     allergenTags: string[];
     allergyNote: string;
   }) => {
-    const cartKey = `${payload.item.id}_${payload.seatNumber}_${Date.now()}`;
-    setCart((prev) => [...prev, { cartKey, ...payload }]);
+    addToGroupCart({
+      tableNumber: effectiveTableNumber,
+      sessionId: table.activeSessionId ?? null,
+      menuItemId: payload.item.id,
+      seatNumber: payload.seatNumber,
+      guestName: payload.guestName || `Seat ${payload.seatNumber}`,
+      quantity: payload.quantity,
+      selectedModifiers: payload.modifiers,
+      notes: payload.allergyNote || undefined,
+      allergenTags: payload.allergenTags,
+      allergySeverity: payload.allergySeverity,
+    });
   };
 
   const handleQuickAdd = (item: MenuItem) => {
@@ -185,70 +283,46 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
       setCustomizingItem(item);
       return;
     }
-    setCart((prev) => {
-      const existing = prev.find(
-        (c) =>
-          c.item.id === item.id &&
-          c.modifiers.length === 0 &&
-          c.allergySeverity === "none" &&
-          c.seatNumber === 1
-      );
-      if (existing) {
-        return prev.map((c) =>
-          c.cartKey === existing.cartKey ? { ...c, quantity: c.quantity + 1 } : c
-        );
-      }
-      return [
-        ...prev,
-        {
-          cartKey: `${item.id}_quick_${Date.now()}`,
-          item,
-          quantity: 1,
-          seatNumber: 1,
-          guestName: "",
-          modifiers: [],
-          modifierUpchargeBdt: 0,
-          allergySeverity: "none",
-          allergenTags: [],
-          allergyNote: "",
-        },
-      ];
+    addToGroupCart({
+      tableNumber: effectiveTableNumber,
+      sessionId: table.activeSessionId ?? null,
+      menuItemId: item.id,
+      seatNumber: 1,
+      guestName: "Seat 1",
+      quantity: 1,
+      selectedModifiers: [],
+      allergenTags: [],
+      allergySeverity: "none",
     });
   };
 
-  const adjustCartQty = (cartKey: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((c) => (c.cartKey === cartKey ? { ...c, quantity: c.quantity + delta } : c))
-        .filter((c) => c.quantity > 0)
-    );
-  };
-
   const handlePlaceOrder = () => {
-    if (cart.length === 0) return;
-    placeOrder(
-      tableNumber,
-      cart.map((c) => ({
-        menuItemId: c.item.id,
-        name: c.item.name,
-        quantity: c.quantity,
-        unitPriceBdt: c.item.priceBdt,
-        seatNumber: c.seatNumber,
-        guestName: c.guestName || undefined,
-        station: c.item.station,
-        course: c.item.course,
-        modifiers: c.modifiers,
-        modifierUpchargeBdt: c.modifierUpchargeBdt,
-        allergySeverity: c.allergySeverity,
-        allergenTags: c.allergenTags,
-        allergyNote: c.allergyNote || undefined,
-      }))
-    );
-    setCart([]);
+    if (groupCart.length === 0) return;
+    const mapped = groupCart
+      .map((c) => {
+        const menuItem = state.menuItems.find((m) => m.id === c.menuItemId);
+        if (!menuItem) return null;
+        return {
+          menuItem,
+          quantity: c.quantity,
+          seatNumber: c.seatNumber,
+          guestName: c.guestName,
+          modifiers: c.selectedModifiers,
+          allergySeverity: c.allergySeverity ?? "none",
+          allergyNote: c.notes,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    const res = placeOrder(effectiveTableNumber, mapped, { holdSecondaryCourses });
+    if (!res.ok && res.error) {
+      setWaiterToast(res.error);
+      setTimeout(() => setWaiterToast(null), 5000);
+    }
   };
 
   const handleCallWaiter = (reason: string) => {
-    callWaiter(tableNumber, reason);
+    callWaiter(effectiveTableNumber, reason);
     setWaiterPanelOpen(false);
     setWaiterToast(`Waiter notified (${reason})`);
     setTimeout(() => setWaiterToast(null), 4000);
@@ -256,37 +330,34 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
 
   const handleSettleBill = () => {
     if (dueNowBdt <= 0) return;
-    const extras = {
+    const payload = {
+      tableNumber: effectiveTableNumber,
+      method: selectedPayMethod,
       splitMode,
       subtotalBdt: billBreakdown.subtotalBdt,
-      vatBdt: billBreakdown.vatBdt,
-      serviceChargeBdt: billBreakdown.serviceChargeBdt,
       discountBdt: billBreakdown.discountBdt,
       tipBdt: billBreakdown.tipBdt,
+      itemIds: splitMode === "by_item" ? selectedItemIds : [],
+      receiptRequested: selectedPayMethod === "cash" || selectedPayMethod === "digital",
+      overrideAmountBdt: dueNowBdt,
     };
 
     if (selectedPayMethod === "digital") {
       setDigitalProcessing(true);
       setTimeout(() => {
-        requestPayment(
-          tableNumber,
-          "digital",
-          dueNowBdt,
-          true,
-          `${digitalChannel}-${Date.now().toString().slice(-6)}`,
-          extras
-        );
+        const res = requestPayment(payload);
         setDigitalProcessing(false);
+        if (!res.ok && res.error) {
+          setWaiterToast(res.error);
+          setTimeout(() => setWaiterToast(null), 5000);
+        }
       }, 600);
     } else {
-      requestPayment(
-        tableNumber,
-        selectedPayMethod,
-        dueNowBdt,
-        selectedPayMethod === "cash",
-        undefined,
-        extras
-      );
+      const res = requestPayment(payload);
+      if (!res.ok && res.error) {
+        setWaiterToast(res.error);
+        setTimeout(() => setWaiterToast(null), 5000);
+      }
     }
   };
 
@@ -302,6 +373,11 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
     !isTableBlockedForTurnover &&
     table.status !== "available" &&
     table.guestCount > 0;
+
+  const needsSessionTokenGate =
+    isSeated &&
+    Boolean(activeSession?.sessionToken) &&
+    verifiedToken !== activeSession?.sessionToken;
 
   const isBillLocked =
     table.status === "payment_requested" || table.status === "paid";
@@ -451,16 +527,71 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
 
               <button
                 type="button"
-                onClick={() => checkInTable(tableNumber, selectedGuests)}
+                onClick={() => {
+                  const tok = checkInTable(effectiveTableNumber, selectedGuests);
+                  setVerifiedToken(tok);
+                  if (typeof window !== "undefined") {
+                    window.localStorage.setItem(`pb_table_token_${effectiveTableNumber}`, tok);
+                  }
+                }}
                 className="mt-5 w-full rounded-md bg-[#B47B2B] px-5 py-3 text-sm font-bold text-[#1E1916] hover:bg-[#9E6A22]"
               >
                 Confirm {selectedGuests} {selectedGuests === 1 ? "Guest" : "Guests"} & Open Menu
               </button>
             </div>
           </section>
+        ) : needsSessionTokenGate ? (
+          <section className="mt-6 rounded-lg border border-[#DED4C6] bg-white p-6">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-md bg-[#FEF3C7] text-[#92400E]">
+                <Lock className="h-5 w-5" />
+              </span>
+              <div>
+                <h1 className="text-lg font-bold text-[#1E1916]">
+                  Join {table.label} Group Session
+                </h1>
+                <p className="text-xs text-[#5C5046]">
+                  Enter the 6-character table code from a tablemate&apos;s Share Link or ask {table.assignedWaiter}.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex gap-2">
+              <input
+                type="text"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
+                placeholder="6-CHAR CODE"
+                maxLength={8}
+                className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-sm uppercase"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = tokenInput.trim().toUpperCase();
+                  if (clean === activeSession?.sessionToken) {
+                    setVerifiedToken(clean);
+                    if (typeof window !== "undefined") {
+                      window.localStorage.setItem(`pb_table_token_${effectiveTableNumber}`, clean);
+                    }
+                  } else {
+                    setWaiterToast("Session code does not match this table.");
+                    setTimeout(() => setWaiterToast(null), 3500);
+                  }
+                }}
+                className="rounded-md bg-[#1E1916] px-4 py-2 text-sm font-bold text-[#FAF7F2]"
+              >
+                Join Table
+              </button>
+            </div>
+          </section>
         ) : (
           <>
-            {/* Quick Action Strip: Waiter Call + Menu/Bill Switch */}
+            {rawTable.mergedIntoTable && (
+              <div className="mb-3 rounded-lg border border-[#B47B2B]/40 bg-[#FEF3C7] px-3.5 py-2 text-xs font-semibold text-[#78350F]">
+                Merged into Table {String(rawTable.mergedIntoTable).padStart(2, "0")} — shared group cart & bill active.
+              </div>
+            )}
+            {/* Quick Action Strip: Waiter Call + Share + Menu/Bill Switch */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DED4C6] bg-white p-2.5">
               <div className="flex items-center gap-1.5">
                 <button
@@ -494,17 +625,35 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setWaiterPanelOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded border border-[#B47B2B] bg-[#FEF3C7] px-3 py-1.5 text-xs font-bold text-[#78350F] hover:bg-[#FDE68A]"
-              >
-                <BellRing className="h-3.5 w-3.5" />
-                Call Waiter
-                {activeCalls.length > 0 && (
-                  <span className="font-mono-tabular">({activeCalls.length})</span>
+              <div className="flex items-center gap-1.5">
+                {activeSession?.sessionToken && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = `${window.location.origin}/t/${effectiveTableNumber}?token=${activeSession.sessionToken}`;
+                      void navigator.clipboard?.writeText(url);
+                      setShareCopied(true);
+                      setTimeout(() => setShareCopied(false), 2500);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-semibold text-[#1E1916] hover:border-[#B47B2B]"
+                    title={`Session code: ${activeSession.sessionToken}`}
+                  >
+                    {shareCopied ? <Copy className="h-3.5 w-3.5 text-[#2D6A4F]" /> : <Share2 className="h-3.5 w-3.5" />}
+                    <span>{shareCopied ? "Copied!" : `Share (${activeSession.sessionToken})`}</span>
+                  </button>
                 )}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setWaiterPanelOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded border border-[#B47B2B] bg-[#FEF3C7] px-3 py-1.5 text-xs font-bold text-[#78350F] hover:bg-[#FDE68A]"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  Call Waiter
+                  {activeCalls.length > 0 && (
+                    <span className="font-mono-tabular">({activeCalls.length})</span>
+                  )}
+                </button>
+              </div>
             </div>
 
             {waiterPanelOpen && (
@@ -625,56 +774,77 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
                   ))}
                 </div>
 
-                {/* Pending Cart Summary */}
-                {cart.length > 0 && (
+                {/* Pending Collaborative Group Cart Summary */}
+                {groupCart.length > 0 && (
                   <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-[#B47B2B] bg-[#1E1916] px-4 py-3 text-[#FAF7F2] shadow-2xl">
                     <div className="mx-auto max-w-xl space-y-2.5">
+                      <div className="flex items-center justify-between text-[11px] text-[#E5D7C4]">
+                        <span className="font-semibold uppercase tracking-wide">
+                          Live Group Cart ({cartCount} items)
+                        </span>
+                        <label className="inline-flex cursor-pointer items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={holdSecondaryCourses}
+                            onChange={(e) => setHoldSecondaryCourses(e.target.checked)}
+                            className="accent-[#B47B2B]"
+                          />
+                          <span>Hold Mains/Desserts (Fire Later)</span>
+                        </label>
+                      </div>
                       <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
-                        {cart.map((c) => (
-                          <div
-                            key={c.cartKey}
-                            className="flex items-center justify-between gap-2 rounded bg-[#2C2520] px-2.5 py-1.5 text-xs"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <span className="font-semibold">
-                                {c.item.name}
-                              </span>
-                              <span className="ml-1.5 text-[#C9BFB5]">
-                                (Seat {c.seatNumber}
-                                {c.guestName ? ` · ${c.guestName}` : ""})
-                              </span>
-                              {c.allergySeverity === "severe_allergy" && (
-                                <span className="ml-1.5 rounded bg-[#B91C1C] px-1.5 py-0.5 text-[10px] font-bold">
-                                  ALLERGY
+                        {groupCart.map((c) => {
+                          const m = state.menuItems.find((x) => x.id === c.menuItemId);
+                          return (
+                            <div
+                              key={c.id}
+                              className="flex items-center justify-between gap-2 rounded bg-[#2C2520] px-2.5 py-1.5 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="font-semibold">
+                                  {m?.name ?? c.menuItemId}
                                 </span>
-                              )}
+                                <span className="ml-1.5 text-[#C9BFB5]">
+                                  (Seat {c.seatNumber}
+                                  {c.guestName ? ` · ${c.guestName}` : ""})
+                                </span>
+                                {c.allergySeverity === "severe_allergy" && (
+                                  <span className="ml-1.5 rounded bg-[#B91C1C] px-1.5 py-0.5 text-[10px] font-bold">
+                                    ALLERGY
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => adjustGroupCartQty(c.id, -1)}
+                                  className="rounded border border-[#3E342D] px-1.5 py-0.5"
+                                >
+                                  -
+                                </button>
+                                <span className="font-mono-tabular font-bold">{c.quantity}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => adjustGroupCartQty(c.id, 1)}
+                                  className="rounded border border-[#3E342D] px-1.5 py-0.5"
+                                >
+                                  +
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => adjustCartQty(c.cartKey, -1)}
-                                className="rounded border border-[#3E342D] px-1.5 py-0.5"
-                              >
-                                -
-                              </button>
-                              <span className="font-mono-tabular font-bold">{c.quantity}</span>
-                              <button
-                                type="button"
-                                onClick={() => adjustCartQty(c.cartKey, 1)}
-                                className="rounded border border-[#3E342D] px-1.5 py-0.5"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       <button
                         type="button"
                         onClick={handlePlaceOrder}
                         className="flex w-full items-center justify-between rounded-md bg-[#B47B2B] px-4 py-2.5 text-sm font-bold text-[#1E1916] hover:bg-[#9E6A22]"
                       >
-                        <span>Fire {cartCount} Items to Kitchen</span>
+                        <span>
+                          {holdSecondaryCourses
+                            ? `Fire Starters & Hold Mains (${cartCount})`
+                            : `Fire ${cartCount} Items to Kitchen`}
+                        </span>
                         <span className="font-mono-tabular">
                           {formatMoney(cartTotalBdt, state.settings.currency)}
                         </span>
@@ -822,31 +992,86 @@ export function CustomerTablePortal({ tableNumber }: { tableNumber: number }) {
                     {dueNowBdt > 0 && table.status !== "paid" && (
                       <div className="mt-4 space-y-4">
                         {/* Split & Tip Controls */}
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
                           <button
                             type="button"
                             onClick={() => setSplitMode("full")}
-                            className={`rounded border px-3 py-2 text-xs font-semibold ${
+                            className={`rounded border px-2 py-2 text-xs font-semibold ${
                               splitMode === "full"
                                 ? "border-[#1E1916] bg-[#1E1916] text-white"
                                 : "border-[#DED4C6] bg-[#FAF7F2] text-[#5C5046]"
                             }`}
                           >
-                            Pay Full Bill
+                            Full Bill
                           </button>
                           <button
                             type="button"
                             onClick={() => setSplitMode("equal")}
                             disabled={table.guestCount < 2}
-                            className={`rounded border px-3 py-2 text-xs font-semibold disabled:opacity-40 ${
+                            className={`rounded border px-2 py-2 text-xs font-semibold disabled:opacity-40 ${
                               splitMode === "equal"
                                 ? "border-[#1E1916] bg-[#1E1916] text-white"
                                 : "border-[#DED4C6] bg-[#FAF7F2] text-[#5C5046]"
                             }`}
                           >
-                            Split Equally (÷ {table.guestCount})
+                            Split (÷ {table.guestCount})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSplitMode("by_item")}
+                            className={`rounded border px-2 py-2 text-xs font-semibold ${
+                              splitMode === "by_item"
+                                ? "border-[#1E1916] bg-[#1E1916] text-white"
+                                : "border-[#DED4C6] bg-[#FAF7F2] text-[#5C5046]"
+                            }`}
+                          >
+                            By Item
                           </button>
                         </div>
+
+                        {splitMode === "by_item" && (
+                          <div className="space-y-1.5 rounded border border-[#EDE5D9] bg-[#FAF7F2] p-2.5 text-xs">
+                            <div className="font-semibold text-[#5C5046]">
+                              Select items to pay now:
+                            </div>
+                            {tableOrders.flatMap((o) => o.items).filter((i) => i.itemStatus !== "cancelled" && i.itemStatus !== "voided").map((it) => {
+                              const alreadyPaid = paidItemIdSet.has(it.id);
+                              const checked = selectedItemIds.includes(it.id);
+                              const lineAmt = (it.unitPriceBdt + it.modifierUpchargeBdt) * it.quantity;
+                              return (
+                                <label
+                                  key={it.id}
+                                  className={`flex items-center justify-between gap-2 rounded px-2 py-1 ${
+                                    alreadyPaid ? "opacity-45" : "cursor-pointer hover:bg-white"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      disabled={alreadyPaid}
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        setSelectedItemIds((prev) =>
+                                          e.target.checked
+                                            ? [...prev, it.id]
+                                            : prev.filter((id) => id !== it.id)
+                                        );
+                                      }}
+                                      className="accent-[#1E1916]"
+                                    />
+                                    <span>
+                                      {it.quantity}× {it.name} (S{it.seatNumber})
+                                      {alreadyPaid ? " · PAID" : ""}
+                                    </span>
+                                  </span>
+                                  <span className="font-mono-tabular font-semibold">
+                                    {formatMoney(lineAmt, state.settings.currency)}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-semibold text-[#5C5046]">

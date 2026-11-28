@@ -1,5 +1,6 @@
 import {
   CurrencyCode,
+  DaypartSchedule,
   DiningTable,
   IngredientItem,
   MenuItem,
@@ -18,7 +19,49 @@ export const DEFAULT_SETTINGS: RestaurantSettings = {
   serviceChargePct: 10,
   autoGratMinParty: 6,
   businessDayCutoffHour: 4,
+  snfEnabled: true,
+  snfMaxTxnBdt: 15000,
+  allowManualKeyIn: false,
 };
+
+export const INITIAL_DAYPARTS: DaypartSchedule[] = [
+  {
+    id: "breakfast",
+    name: "Breakfast",
+    startTime: "07:00",
+    endTime: "11:30",
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    graceWindowMinutes: 15,
+    active: true,
+  },
+  {
+    id: "lunch",
+    name: "Lunch",
+    startTime: "11:30",
+    endTime: "16:00",
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    graceWindowMinutes: 15,
+    active: true,
+  },
+  {
+    id: "dinner",
+    name: "Dinner",
+    startTime: "16:00",
+    endTime: "23:00",
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    graceWindowMinutes: 15,
+    active: true,
+  },
+  {
+    id: "late_night",
+    name: "Late Night",
+    startTime: "23:00",
+    endTime: "02:00",
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    graceWindowMinutes: 15,
+    active: true,
+  },
+];
 
 export const INITIAL_TABLES: DiningTable[] = [
   { tableNumber: 1, label: "Table 01", capacity: 2, section: "Window", status: "available", guestCount: 0, assignedWaiter: "Karim", seatedAt: null },
@@ -260,20 +303,22 @@ export const INITIAL_RECIPE_BOM: RecipeBomEntry[] = [
 ];
 
 export const INITIAL_STAFF_USERS: StaffUser[] = [
-  { id: "stf-1", name: "Karim", role: "waiter", pinCode: "1111", station: null, active: true },
-  { id: "stf-2", name: "Nadia", role: "host", pinCode: "2222", station: null, active: true },
-  { id: "stf-3", name: "Rafi", role: "runner", pinCode: "3333", station: null, active: true },
-  { id: "stf-4", name: "Chef Tariq", role: "cook", pinCode: "4444", station: "grill", active: true },
-  { id: "stf-5", name: "Chef Imran", role: "expo", pinCode: "5555", station: "expo", active: true },
-  { id: "stf-6", name: "Farhana", role: "cashier", pinCode: "6666", station: null, active: true },
-  { id: "stf-7", name: "Owner Syed", role: "owner", pinCode: "9999", station: null, active: true },
-  { id: "stf-8", name: "Auditor Zara", role: "auditor", pinCode: "8888", station: null, active: true },
+  { id: "11111111-1111-4111-8111-111111111101", name: "Karim", role: "waiter", pinCode: "1111", station: null, active: true },
+  { id: "11111111-1111-4111-8111-111111111102", name: "Nadia", role: "host", pinCode: "2222", station: null, active: true },
+  { id: "11111111-1111-4111-8111-111111111103", name: "Rafi", role: "runner", pinCode: "3333", station: null, active: true },
+  { id: "11111111-1111-4111-8111-111111111104", name: "Chef Tariq", role: "cook", pinCode: "4444", station: "grill", active: true },
+  { id: "11111111-1111-4111-8111-111111111105", name: "Chef Imran", role: "expo", pinCode: "5555", station: "expo", active: true },
+  { id: "11111111-1111-4111-8111-111111111106", name: "Farhana", role: "cashier", pinCode: "6666", station: null, active: true },
+  { id: "11111111-1111-4111-8111-111111111107", name: "Owner Syed", role: "owner", pinCode: "9999", station: null, active: true },
+  { id: "11111111-1111-4111-8111-111111111108", name: "Auditor Zara", role: "auditor", pinCode: "8888", station: null, active: true },
 ];
 
 export const INITIAL_STATE: PlateBeamState = {
   settings: DEFAULT_SETTINGS,
   tables: INITIAL_TABLES,
   sessions: [],
+  groupCart: [],
+  daypartSchedules: INITIAL_DAYPARTS,
   menuItems: MENU_ITEMS,
   ingredients: INITIAL_INGREDIENTS,
   recipeBom: INITIAL_RECIPE_BOM,

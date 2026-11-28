@@ -70,7 +70,8 @@ export type NotificationType =
   | "payment_confirmed"
   | "kitchen_86"
   | "void_request"
-  | "table_dirty";
+  | "table_dirty"
+  | "conflict_needs_review";
 
 export interface ModifierOption {
   id: string;
@@ -129,6 +130,38 @@ export interface MenuItem {
   allergenTags: string[];
   modifierGroups: MenuModifierGroup[];
   costBdt: number;
+  dayparts?: string[];
+}
+
+export interface GroupCartItem {
+  id: string;
+  tableNumber: number;
+  sessionId?: string | null;
+  menuItemId: string;
+  seatNumber: number;
+  guestName: string;
+  quantity: number;
+  selectedModifiers: SelectedModifier[];
+  notes?: string;
+  allergenTags: string[];
+  allergySeverity?: AllergySeverity;
+  updatedAt: string;
+}
+
+export interface DaypartSchedule {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  daysOfWeek: number[];
+  graceWindowMinutes: number;
+  active: boolean;
+}
+
+export interface ItemAllocation {
+  orderItemId: string;
+  qty: number;
+  fraction?: number;
 }
 
 export interface IngredientItem {
@@ -186,7 +219,9 @@ export interface Order {
   items: OrderItem[];
   totalBdt: number;
   firedAt: string;
+  targetReadyAt?: string | null;
   bumpedAt?: string | null;
+  idempotencyKey?: string;
   createdAt: string;
 }
 
@@ -211,6 +246,8 @@ export interface PaymentRequest {
   discountBdt: number;
   tipBdt: number;
   itemIds: string[];
+  itemAllocations?: ItemAllocation[];
+  idempotencyKey?: string;
   status: PaymentStatus;
   receiptRequested: boolean;
   reference: string | null;
@@ -301,12 +338,17 @@ export interface RestaurantSettings {
   serviceChargePct: number;
   autoGratMinParty: number;
   businessDayCutoffHour: number;
+  snfEnabled?: boolean;
+  snfMaxTxnBdt?: number;
+  allowManualKeyIn?: boolean;
 }
 
 export interface PlateBeamState {
   settings: RestaurantSettings;
   tables: DiningTable[];
   sessions: TableSession[];
+  groupCart: GroupCartItem[];
+  daypartSchedules: DaypartSchedule[];
   menuItems: MenuItem[];
   ingredients: IngredientItem[];
   recipeBom: RecipeBomEntry[];
