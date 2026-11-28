@@ -1,0 +1,22 @@
+{
+  "world": "Maître d' Ledger",
+  "seed": "seed:15479932b53ccecc",
+  "mode": "operate",
+  "colors": {
+    "walnut": "#1E1916",
+    "parchment": "#FAF7F2",
+    "stone": "#F1EAE0",
+    "paper": "#FFFFFF",
+    "border": "#DED4C6",
+    "ink": "#1E1916",
+    "inkMuted": "#5C5046",
+    "brass": "#B47B2B",
+    "brassDeep": "#8C5C1A",
+    "sage": "#2D6A4F",
+    "crimson": "#B91C1C"
+  },
+  "typography": {
+    "sans": "Inter",
+    "mono": "JetBrains Mono"
+  }
+}

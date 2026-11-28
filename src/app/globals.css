@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --pb-walnut: #1E1916;
+  --pb-walnut-soft: #2C2520;
+  --pb-parchment: #FAF7F2;
+  --pb-stone: #F1EAE0;
+  --pb-paper: #FFFFFF;
+  --pb-border: #DED4C6;
+  --pb-ink: #1E1916;
+  --pb-ink-muted: #5C5046;
+  --pb-brass: #B47B2B;
+  --pb-brass-deep: #8C5C1A;
+  --pb-sage: #2D6A4F;
+  --pb-crimson: #B91C1C;
+  --pb-amber: #B45309;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--pb-parchment);
+  color: var(--pb-ink);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: rgba(180, 123, 43, 0.22);
+  color: var(--pb-walnut);
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--pb-brass-deep);
+}
+
+:focus-visible {
+  outline: 2px solid var(--pb-brass);
+  outline-offset: 2px;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle ledger scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--pb-stone);
+}
+::-webkit-scrollbar-thumb {
+  background: #C7B9A5;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #A8967E;
+}
