@@ -1,22 +1,199 @@
 {
-  "world": "Maître d' Ledger",
-  "seed": "seed:15479932b53ccecc",
-  "mode": "operate",
-  "colors": {
-    "walnut": "#1E1916",
-    "parchment": "#FAF7F2",
-    "stone": "#F1EAE0",
-    "paper": "#FFFFFF",
-    "border": "#DED4C6",
-    "ink": "#1E1916",
-    "inkMuted": "#5C5046",
-    "brass": "#B47B2B",
-    "brassDeep": "#8C5C1A",
-    "sage": "#2D6A4F",
-    "crimson": "#B91C1C"
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T02:49:00+06:00",
+  "title": "Design System: PlateBeam v2",
+  "seededFrom": {
+    "world": "Maître d' Ledger",
+    "seed": "seed:15479932b53ccecc"
   },
-  "typography": {
-    "sans": "Inter",
-    "mono": "JetBrains Mono"
+  "extensions": {
+    "colorMeta": {
+      "brass": {
+        "role": "primary",
+        "displayName": "Burnished Brass",
+        "canonical": "#B47B2B",
+        "tonalRamp": ["#2A1B08", "#482F0E", "#6B4614", "#8C5C1A", "#B47B2B", "#CD9547", "#E3BA7D", "#F6E7CE"]
+      },
+      "brass-deep": {
+        "role": "primary",
+        "displayName": "Deep Brass",
+        "canonical": "#8C5C1A",
+        "tonalRamp": ["#1F1405", "#38240A", "#563810", "#704A15", "#8C5C1A", "#AC772E", "#CA9E5E", "#EAD5B5"]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "Forest Sage",
+        "canonical": "#2D6A4F",
+        "tonalRamp": ["#0B1D15", "#143326", "#1E4B37", "#2D6A4F", "#408667", "#62A385", "#94C3AD", "#CEE5DA"]
+      },
+      "crimson": {
+        "role": "tertiary",
+        "displayName": "Service Crimson",
+        "canonical": "#B91C1C",
+        "tonalRamp": ["#2D0707", "#520D0D", "#7C1313", "#9E1818", "#B91C1C", "#D64545", "#EA7D7D", "#FAD4D4"]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Kitchen Amber",
+        "canonical": "#B45309",
+        "tonalRamp": ["#2B1302", "#4C2204", "#723406", "#934308", "#B45309", "#D17123", "#E79C5B", "#F9D9BC"]
+      },
+      "walnut": {
+        "role": "neutral",
+        "displayName": "Deep Walnut",
+        "canonical": "#1E1916",
+        "tonalRamp": ["#120F0D", "#1E1916", "#2C2520", "#3F3630", "#5C5046", "#86776A", "#B9ACA0", "#EBE5DF"]
+      },
+      "walnut-soft": {
+        "role": "neutral",
+        "displayName": "Soft Walnut",
+        "canonical": "#2C2520",
+        "tonalRamp": ["#161310", "#221D19", "#2C2520", "#423831", "#5E5148", "#87796E", "#B8ACA2", "#E8E2DC"]
+      },
+      "parchment": {
+        "role": "neutral",
+        "displayName": "Warm Parchment",
+        "canonical": "#FAF7F2",
+        "tonalRamp": ["#332E27", "#524B40", "#766C5D", "#9B8F7E", "#BFB3A2", "#DDD4C6", "#F1EAE0", "#FAF7F2"]
+      },
+      "stone": {
+        "role": "neutral",
+        "displayName": "Podium Stone",
+        "canonical": "#F1EAE0",
+        "tonalRamp": ["#312B23", "#4F4639", "#726656", "#978976", "#BCAD99", "#D9CEBE", "#EAE1D4", "#F1EAE0"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Ledger Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#262626", "#404040", "#595959", "#737373", "#8C8C8C", "#BFBFBF", "#E5E5E5", "#FFFFFF"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Hairline Border",
+        "canonical": "#DED4C6",
+        "tonalRamp": ["#2D271F", "#4A4134", "#6B5E4C", "#8E7F69", "#B2A38C", "#CFC3B0", "#DED4C6", "#F3EFE9"]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#5C5046",
+        "tonalRamp": ["#1A1613", "#2E2823", "#443B34", "#5C5046", "#786A5E", "#9B8C7F", "#C4B8AE", "#EAE4DF"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Surface titles and modal headers." },
+      "headline": { "displayName": "Headline", "purpose": "Section headers, table numbers, and active bill totals." },
+      "title": { "displayName": "Title", "purpose": "Card titles, dish names, and primary button labels." },
+      "body": { "displayName": "Body", "purpose": "Descriptions, modifier notes, and ledger rows." },
+      "label": { "displayName": "Label / Tabular Mono", "purpose": "Tabular badges, timestamps, order IDs, and currency amounts." }
+    },
+    "shadows": [
+      { "name": "flat-hairline", "value": "none", "purpose": "Surfaces are flat at rest with 1px solid #DED4C6 hairline borders." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "Default easing for hover, tab switches, and status pill transitions." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action CTA for placing orders, firing courses, and confirming settlements.",
+      "html": "<button class=\"ds-btn-primary\">Place Order · ৳1,450</button>",
+      "css": ".ds-btn-primary { background: #B47B2B; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 0.9375rem; font-weight: 600; padding: 10px 16px; border: 1px solid #B47B2B; border-radius: 8px; cursor: pointer; transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-primary:hover { background: #8C5C1A; border-color: #8C5C1A; } .ds-btn-primary:focus-visible { outline: 2px solid #B47B2B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral ledger action for filters, modifiers, and secondary floor actions.",
+      "html": "<button class=\"ds-btn-secondary\">Merge Table</button>",
+      "css": ".ds-btn-secondary { background: #FFFFFF; color: #1E1916; font-family: Inter, system-ui, sans-serif; font-size: 0.875rem; font-weight: 500; padding: 8px 14px; border: 1px solid #DED4C6; border-radius: 8px; cursor: pointer; transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-secondary:hover { background: #F1EAE0; } .ds-btn-secondary:focus-visible { outline: 2px solid #B47B2B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Call Waiter / Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "High-visibility outlined alert action for urgent waiter calls and voids.",
+      "html": "<button class=\"ds-btn-danger\">Call Waiter</button>",
+      "css": ".ds-btn-danger { background: #FFFFFF; color: #B91C1C; font-family: Inter, system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; padding: 10px 14px; border: 1px solid #B91C1C; border-radius: 8px; cursor: pointer; transition: background 0.15s cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-danger:hover { background: #FEF2F2; } .ds-btn-danger:focus-visible { outline: 2px solid #B91C1C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ledger Card",
+      "kind": "card",
+      "refersTo": "card-ledger",
+      "description": "Crisp white podium card with full hairline border and tabular header.",
+      "html": "<div class=\"ds-card-ledger\"><div class=\"ds-card-row\"><strong>Table 04</strong><span class=\"ds-mono\">৳2,180</span></div><p class=\"ds-card-meta\">3 Guests · Preparing Mains</p></div>",
+      "css": ".ds-card-ledger { background: #FFFFFF; color: #1E1916; border: 1px solid #DED4C6; border-radius: 12px; padding: 16px; font-family: Inter, system-ui, sans-serif; } .ds-card-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.9375rem; margin-bottom: 4px; } .ds-mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; font-weight: 600; } .ds-card-meta { margin: 0; font-size: 0.8125rem; color: #5C5046; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Ledger form input with hairline border and deep brass caret.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"No peanuts · Extra spicy\" />",
+      "css": ".ds-input { background: #FFFFFF; color: #1E1916; font-family: Inter, system-ui, sans-serif; font-size: 0.875rem; padding: 8px 12px; border: 1px solid #DED4C6; border-radius: 8px; caret-color: #8C5C1A; width: 100%; } .ds-input:focus { outline: 2px solid #B47B2B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip-status",
+      "description": "Tabular pill badge for table, course, and sync states.",
+      "html": "<span class=\"ds-chip-sage\">POSTGRES LIVE</span>",
+      "css": ".ds-chip-sage { display: inline-flex; align-items: center; background: #ECFDF5; color: #2D6A4F; border: 1px solid #A7F3D0; border-radius: 9999px; padding: 4px 10px; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }"
+    },
+    {
+      "name": "Walnut Top Rail",
+      "kind": "nav",
+      "refersTo": "nav-rail",
+      "description": "Sticky walnut navigation bar framing all surfaces.",
+      "html": "<header class=\"ds-nav-rail\"><span class=\"ds-nav-brand\">PlateBeam</span><nav class=\"ds-nav-tabs\"><span class=\"ds-nav-tab-active\">Staff</span><span class=\"ds-nav-tab\">Kitchen</span><span class=\"ds-nav-tab\">Admin</span></nav></header>",
+      "css": ".ds-nav-rail { background: #1E1916; color: #FAF7F2; height: 56px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; font-family: Inter, system-ui, sans-serif; } .ds-nav-brand { font-weight: 700; font-size: 0.9375rem; letter-spacing: -0.02em; } .ds-nav-tabs { display: flex; gap: 6px; } .ds-nav-tab-active { background: #B47B2B; color: #FFFFFF; padding: 6px 12px; border-radius: 8px; font-size: 0.8125rem; font-weight: 600; } .ds-nav-tab { background: #2C2520; color: #DED4C6; padding: 6px 12px; border-radius: 8px; font-size: 0.8125rem; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Maître d' Ledger",
+    "overview": "PlateBeam v2 (seed:15479932b53ccecc) is inspired by brass-and-walnut restaurant podium ledgers. Warm parchment work surfaces are framed by a deep walnut navigation rail, crisp white ledger cards with hairline borders, and semantic burnished brass, forest sage, and crimson service states.\n\nEvery surface—guest QR ordering, FOH staff floor console, BOH kitchen display, and operator audit—is built for high-tempo hospitality operations. Clarity, scannability, and tabular numeric alignment take precedence over ornament.",
+    "keyCharacteristics": [
+      "Warm parchment work ground (#FAF7F2) anchored by a deep walnut top rail (#1E1916)",
+      "Crisp paper ledger cards (#FFFFFF) bounded by full hairline borders (1px solid #DED4C6)",
+      "Semantic service states: burnished brass for active/preparing, forest sage for served/settled, crimson for urgent calls/walkouts",
+      "Tabular monospace (JetBrains Mono) for all table numbers, timestamps, order codes, and dual-currency totals (৳ BDT / $ USD)"
+    ],
+    "rules": [
+      {
+        "name": "The Semantic Color Discipline Rule",
+        "body": "Reserve brass, sage, and crimson strictly for live operational state and primary actions; never use status colors as decorative backgrounds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Ledger Rule",
+        "body": "All numeric values—prices, quantities, table numbers, timers, and variance totals—must use .font-mono-tabular (font-variant-numeric: tabular-nums) so columns never jitter on live updates.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Surfaces are flat at rest; depth is conveyed through tonal layering (parchment → stone → paper) and crisp 1px solid #DED4C6 hairline borders rather than drop shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use full 1px solid #DED4C6 hairline borders around ledger cards and inputs.",
+      "Do use Lucide React icons only with consistent strokeWidth.",
+      "Do apply .font-mono-tabular to all prices, counts, timers, and table identifiers."
+    ],
+    "donts": [
+      "Don't place one-sided accent bars on rounded boxes or cards.",
+      "Don't place kickers or eyebrows above headings.",
+      "Don't use emoji or unicode symbol substitutes in place of Lucide React icons."
+    ]
   }
 }

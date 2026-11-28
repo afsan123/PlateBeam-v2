@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CurrencyCode } from "@/lib/types";
 import type { SyncStatus } from "@/lib/sync/types";
+import { useLocale } from "@/lib/i18n/locale-context";
 import {
   Bell,
   ChefHat,
+  Languages,
   LayoutGrid,
   Lock,
   QrCode,
@@ -40,6 +42,7 @@ export function TopRail({
 }: TopRailProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { locale, toggleLocale, t } = useLocale();
   const isProtectedSurface =
     pathname?.startsWith("/staff") ||
     pathname?.startsWith("/kitchen") ||
@@ -52,14 +55,14 @@ export function TopRail({
   };
 
   const syncLabel = !isSupabaseConfigured
-    ? "LOCAL SYNC"
+    ? t.common.localSync
     : syncStatus === "conflict"
-      ? "SYNC CONFLICT"
+      ? t.common.syncConflict
       : syncStatus === "offline_queued"
-        ? `OFFLINE · ${pendingSyncCount} QUEUED`
+        ? `${t.common.offlineQueued} · ${pendingSyncCount}`
         : syncStatus === "syncing"
-          ? "SYNCING..."
-          : "POSTGRES LIVE";
+          ? t.common.syncing
+          : t.common.postgresLive;
 
   const syncStyle =
     syncStatus === "conflict"
@@ -101,7 +104,7 @@ export function TopRail({
             }`}
           >
             <QrCode className="h-4 w-4" />
-            <span>QR Tables</span>
+            <span>{t.common.qrTables}</span>
           </Link>
 
           <Link
@@ -113,7 +116,7 @@ export function TopRail({
             }`}
           >
             <LayoutGrid className="h-4 w-4" />
-            <span>FOH Staff</span>
+            <span>{t.common.fohStaff}</span>
             {unreadCount > 0 && (
               <span className="ml-0.5 inline-flex items-center gap-1 rounded-full bg-[#B91C1C] px-1.5 py-0.5 font-mono-tabular text-[11px] font-bold text-white">
                 <Bell className="h-3 w-3" />
@@ -131,7 +134,7 @@ export function TopRail({
             }`}
           >
             <ChefHat className="h-4 w-4" />
-            <span>Kitchen KDS</span>
+            <span>{t.common.kitchenKds}</span>
             {kitchenQueueCount > 0 && (
               <span className="ml-0.5 inline-flex items-center rounded-full bg-[#D97706] px-1.5 py-0.5 font-mono-tabular text-[11px] font-bold text-white">
                 {kitchenQueueCount}
@@ -148,14 +151,24 @@ export function TopRail({
             }`}
           >
             <ShieldCheck className="h-4 w-4" />
-            <span>Admin</span>
+            <span>{t.common.admin}</span>
           </Link>
         </nav>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLocale}
+            aria-label="Toggle language between Bangla and English"
+            className="inline-flex items-center gap-1.5 rounded border border-[#3E342D] bg-[#2C2520] px-2.5 py-1 text-xs font-semibold text-[#FAF7F2] transition-colors hover:border-[#B47B2B]"
+          >
+            <Languages className="h-3.5 w-3.5 text-[#B47B2B]" />
+            <span>{locale === "en" ? "বাংলা" : "EN"}</span>
+          </button>
+
           {onCurrencyChange && (
             <>
-              <span className="hidden text-xs text-[#C9BFB5] sm:inline">Currency</span>
+              <span className="hidden text-xs text-[#C9BFB5] sm:inline">{t.common.currency}</span>
               <div className="inline-flex rounded border border-[#3E342D] bg-[#2C2520] p-0.5">
                 {(["BDT", "USD"] as CurrencyCode[]).map((c) => (
                   <button
@@ -182,7 +195,7 @@ export function TopRail({
               title="Lock surface & switch PIN"
             >
               <Lock className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Lock</span>
+              <span className="hidden sm:inline">{t.common.lock}</span>
             </button>
           )}
         </div>

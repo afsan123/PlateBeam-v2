@@ -6,11 +6,13 @@ import { useEffect, useState } from "react";
 import { TopRail } from "@/components/TopRail";
 import { StatusBadge } from "@/components/StatusBadge";
 import { usePlateBeamStore } from "@/lib/store";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { ArrowUpRight, LayoutGrid, Users, Armchair } from "lucide-react";
 
 export default function HomePage() {
   const { state, hydrated, isSupabaseConfigured, setCurrency, setRestaurantName } =
     usePlateBeamStore();
+  const { t } = useLocale();
   const [origin, setOrigin] = useState("http://localhost:3000");
 
   useEffect(() => {
@@ -35,18 +37,16 @@ export default function HomePage() {
         <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#DED4C6] pb-6 md:flex-row md:items-end">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#1E1916] sm:text-3xl">
-              Table QR Directory &amp; Floor Entry
+              {t.home.title}
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-[#5C5046]">
-              Each physical table carries a unique QR code that locks the table automatically on
-              scan. Open any table portal on mobile or launch the Staff Live Dashboard in a second
-              tab to watch real-time sync.
+              {t.home.subtitle}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 rounded border border-[#DED4C6] bg-white px-3 py-1.5 text-xs font-medium text-[#5C5046]">
-              <span>Restaurant</span>
+              <span>{t.home.restaurantLabel}</span>
               <input
                 type="text"
                 value={state.settings.name}
@@ -60,7 +60,7 @@ export default function HomePage() {
               className="inline-flex items-center gap-2 rounded bg-[#1E1916] px-4 py-2 text-sm font-semibold text-[#FAF7F2] transition-colors hover:bg-[#2C2520]"
             >
               <LayoutGrid className="h-4 w-4 text-[#B47B2B]" />
-              <span>Open Staff Dashboard</span>
+              <span>{t.home.openStaffBtn}</span>
             </Link>
           </div>
         </div>
@@ -82,12 +82,12 @@ export default function HomePage() {
                       <div className="mt-1 flex items-center gap-3 text-xs text-[#5C5046]">
                         <span className="inline-flex items-center gap-1">
                           <Armchair className="h-3.5 w-3.5" />
-                          {table.capacity} chairs
+                          {table.capacity} {t.home.chairs}
                         </span>
                         {hydrated && table.guestCount > 0 && (
                           <span className="inline-flex items-center gap-1 font-semibold text-[#8C5C1A]">
                             <Users className="h-3.5 w-3.5" />
-                            {table.guestCount} seated
+                            {table.guestCount} {t.home.seated}
                           </span>
                         )}
                       </div>
@@ -114,7 +114,7 @@ export default function HomePage() {
                     href={`/t/${table.tableNumber}`}
                     className="inline-flex items-center gap-1.5 rounded bg-[#B47B2B] px-3 py-1.5 text-xs font-semibold text-[#1E1916] transition-colors hover:bg-[#9E6A22] hover:text-white"
                   >
-                    <span>Scan / Open</span>
+                    <span>{t.home.scanOpen}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>

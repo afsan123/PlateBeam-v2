@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TopRail } from "@/components/TopRail";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { calculateBillBreakdown, formatMoney } from "@/lib/seed-data";
 import { usePlateBeamStore } from "@/lib/store";
-import { DiningTable } from "@/lib/types";
+import { DiningTable, StaffRole } from "@/lib/types";
 import {
   ArrowRightLeft,
   Banknote,
   BellRing,
   CheckCheck,
   ChefHat,
+  ChevronDown,
   CreditCard,
   ExternalLink,
+  Flame,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -26,6 +29,28 @@ import {
 } from "lucide-react";
 
 type FilterMode = "all" | "active" | "billing" | "turnover";
+type RoleLens = "all" | "host" | "waiter" | "runner" | "busser" | "cashier";
+
+interface SessionUser {
+  sub: string;
+  name: string;
+  role: StaffRole;
+}
+
+const FOH_LENSES: RoleLens[] = ["all", "host", "waiter", "runner", "busser", "cashier"];
+
+function resolveDefaultLens(role: StaffRole): RoleLens {
+  if (
+    role === "host" ||
+    role === "waiter" ||
+    role === "runner" ||
+    role === "busser" ||
+    role === "cashier"
+  ) {
+    return role;
+  }
+  return "all";
+}
 
 export default function StaffDashboardPage() {
   const {
@@ -36,6 +61,7 @@ export default function StaffDashboardPage() {
     pendingSyncCount,
     retrySnfSync,
     setCurrency,
+    checkInTable,
     updateWaiterCall,
     advanceOrderStatus,
     fireCourse,
@@ -54,6 +80,10 @@ export default function StaffDashboardPage() {
     markNotificationsRead,
   } = usePlateBeamStore();
 
+  const { t } = useLocale();
+
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
+  const [roleLens, setRoleLens] = useState<RoleLens>("all");
   const [filter, setFilter] = useState<FilterMode>("all");
   const [transferTarget, setTransferTarget] = useState<Record<number, number>>({});
   const [mergeTarget, setMergeTarget] = useState<Record<number, number>>({});
@@ -64,6 +94,24 @@ export default function StaffDashboardPage() {
   const [managerPin, setManagerPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
   const [partialCashInput, setPartialCashInput] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/pin")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { user?: SessionUser } | null) => {
+        if (!active || !data?.user) return;
+        setSessionUser(data.user);
+        setRoleLens(resolveDefaultLens(data.user.role));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const canSwitchLens =
+    !sessionUser || sessionUser.role === "manager" || sessionUser.role === "owner";
 
   const activeCalls = useMemo(
     () => state.waiterCalls.filter((c) => c.status !== "resolved"),
@@ -76,7 +124,10 @@ export default function StaffDashboardPage() {
   );
 
   const activeKitchenCount = useMemo(
-    () => state.orders.filter((o) => o.status === "ordered" || o.status === "preparing").length,
+    () =>
+      state.orders.filter(
+        (o) => (o.status === "ordered" || o.status === "preparing") && o.courseStatus !== "held"
+      ).length,
     [state.orders]
   );
 
@@ -85,29 +136,45 @@ export default function StaffDashboardPage() {
     [state.cashDrawers]
   );
 
-  const filteredTables = useMemo(() => {
-    if (filter === "active") return state.tables.filter((t) => t.status !== "available");
-    if (filter === "billing") {
-      return state.tables.filter(
-        (t) => t.status === "payment_requested" || t.status === "paid"
-      );
-    }
-    if (filter === "turnover") {
-      return state.tables.filter(
-        (t) =>
-          t.status === "dirty" ||
-          t.status === "bussing" ||
-          t.status === "cleaning" ||
-          t.status === "paid"
-      );
-    }
-    return state.tables;
-  }, [state.tables, filter]);
-
   const availableTables = useMemo(
     () => state.tables.filter((t) => t.status === "available"),
     [state.tables]
   );
+
+  const runnerOrders = useMemo(
+    () =>
+      state.orders
+        .filter((o) => o.status === "ready" || o.status === "preparing")
+        .sort((a, b) => {
+          if (a.status === "ready" && b.status !== "ready") return -1;
+          if (a.status !== "ready" && b.status === "ready") return 1;
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }),
+    [state.orders]
+  );
+
+  const turnoverTables = useMemo(
+    () =>
+      state.tables.filter(
+        (tbl) =>
+          tbl.status === "paid" ||
+          tbl.status === "dirty" ||
+          tbl.status === "bussing" ||
+          tbl.status === "cleaning"
+      ),
+    [state.tables]
+  );
+
+  const filteredTables = useMemo(() => {
+    if (filter === "active") return state.tables.filter((tbl) => tbl.status !== "available");
+    if (filter === "billing") {
+      return state.tables.filter(
+        (tbl) => tbl.status === "payment_requested" || tbl.status === "paid"
+      );
+    }
+    if (filter === "turnover") return turnoverTables;
+    return state.tables;
+  }, [state.tables, filter, turnoverTables]);
 
   const verifyManagerPin = async (): Promise<string | null> => {
     try {
@@ -133,6 +200,147 @@ export default function StaffDashboardPage() {
     }
   };
 
+  const renderPrimaryTableAction = (table: DiningTable, remainingBalance: number) => {
+    const tableOrders = state.orders.filter(
+      (o) => o.tableNumber === table.tableNumber && o.status !== "served"
+    );
+    const heldOrder = tableOrders.find((o) => o.courseStatus === "held");
+    const readyOrder = tableOrders.find((o) => o.status === "ready");
+    const pendingPay = state.payments.find(
+      (p) => p.tableNumber === table.tableNumber && p.status === "requested"
+    );
+
+    if (table.status === "available") {
+      return (
+        <button
+          type="button"
+          onClick={() => checkInTable(table.tableNumber, 2)}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#B47B2B] px-3 py-2 text-xs font-bold text-[#1E1916] transition-colors hover:bg-[#9E6A22] hover:text-white"
+        >
+          <UserCheck className="h-3.5 w-3.5" />
+          <span>{t.staff.actions.seatGuests}</span>
+        </button>
+      );
+    }
+
+    if (table.status === "dirty") {
+      return (
+        <button
+          type="button"
+          onClick={() => advanceTurnoverStatus(table.tableNumber, "bussing")}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#EA580C] px-3 py-2 text-xs font-bold text-white"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>{t.staff.actions.startBussing}</span>
+        </button>
+      );
+    }
+
+    if (table.status === "bussing") {
+      return (
+        <button
+          type="button"
+          onClick={() => advanceTurnoverStatus(table.tableNumber, "cleaning")}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#0284C7] px-3 py-2 text-xs font-bold text-white"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>{t.staff.actions.sanitize}</span>
+        </button>
+      );
+    }
+
+    if (table.status === "cleaning") {
+      return (
+        <button
+          type="button"
+          onClick={() => advanceTurnoverStatus(table.tableNumber, "available")}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#2D6A4F] px-3 py-2 text-xs font-bold text-white"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>{t.staff.actions.markCleanReady}</span>
+        </button>
+      );
+    }
+
+    if (table.status === "paid" && remainingBalance === 0) {
+      return (
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => advanceTurnoverStatus(table.tableNumber, "dirty")}
+            className="inline-flex items-center justify-center gap-1 rounded border border-[#C2410C]/40 bg-[#FFEDD5] px-2.5 py-2 text-xs font-bold text-[#9A3412]"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{t.staff.actions.markDirty}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => advanceTurnoverStatus(table.tableNumber, "available")}
+            className="inline-flex items-center justify-center gap-1 rounded bg-[#2D6A4F] px-2.5 py-2 text-xs font-bold text-white"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>{t.staff.actions.markCleanReady}</span>
+          </button>
+        </div>
+      );
+    }
+
+    if (pendingPay && (roleLens === "cashier" || roleLens === "all")) {
+      return (
+        <button
+          type="button"
+          onClick={() => confirmPayment(pendingPay.id, sessionUser?.name || "FOH Cashier")}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#2D6A4F] px-3 py-2 text-xs font-bold text-white"
+        >
+          <CheckCheck className="h-3.5 w-3.5" />
+          <span>
+            {t.staff.actions.confirmPaid} ·{" "}
+            {formatMoney(pendingPay.amountBdt, state.settings.currency)}
+          </span>
+        </button>
+      );
+    }
+
+    if (heldOrder && (roleLens === "waiter" || roleLens === "all")) {
+      return (
+        <button
+          type="button"
+          onClick={() => fireCourse(heldOrder.id, table.assignedWaiter)}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#B47B2B] px-3 py-2 text-xs font-bold text-white"
+        >
+          <Flame className="h-3.5 w-3.5" />
+          <span>
+            {t.staff.actions.fireCourse} {heldOrder.courseNumber}
+          </span>
+        </button>
+      );
+    }
+
+    if (readyOrder && (roleLens === "waiter" || roleLens === "runner" || roleLens === "all")) {
+      return (
+        <button
+          type="button"
+          onClick={() => advanceOrderStatus(readyOrder.id, "served")}
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#2D6A4F] px-3 py-2 text-xs font-bold text-white"
+        >
+          <CheckCheck className="h-3.5 w-3.5" />
+          <span>{t.staff.actions.markServed}</span>
+        </button>
+      );
+    }
+
+    return null;
+  };
+
+  const showUrgentCalls = roleLens === "all" || roleLens === "waiter" || roleLens === "host";
+  const showCashierRail = roleLens === "all" || roleLens === "cashier";
+  const showManagerPinRail = roleLens === "all" || roleLens === "waiter";
+  const showTableOrders = roleLens === "all" || roleLens === "waiter" || roleLens === "runner";
+  const showBillingControls = roleLens === "all" || roleLens === "cashier";
+  const showHostTools = roleLens === "all" || roleLens === "host" || roleLens === "waiter";
+
+  const activeSummary = t.staff.roleSummaries[roleLens];
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1E1916]">
       <TopRail
@@ -148,96 +356,110 @@ export default function StaffDashboardPage() {
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {/* Header & Filter Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DED4C6] pb-5">
+        {/* Role-Scoped Header + Workspace Lens Switcher */}
+        <div className="mb-6 flex flex-col justify-between gap-4 border-b border-[#DED4C6] pb-4 lg:flex-row lg:items-end">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#1E1916]">
-              FOH Staff & Floor Console
-            </h1>
-            <p className="mt-1 text-sm text-[#5C5046]">
-              Host floor map, waiter calls, food delivery, table turnover, and cashier drawer.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { id: "all", label: "All Tables" },
-                { id: "active", label: "Active" },
-                { id: "turnover", label: "Turnover" },
-                { id: "billing", label: "Billing" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-                  filter === tab.id
-                    ? "border-[#1E1916] bg-[#1E1916] text-[#FAF7F2]"
-                    : "border-[#DED4C6] bg-white text-[#5C5046]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Manager PIN Bar for Sensitive Actions (Voids / Walkouts) */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#DED4C6] bg-white px-4 py-2.5 text-xs">
-          <span className="flex items-center gap-2 font-semibold text-[#5C5046]">
-            <ShieldAlert className="h-4 w-4 text-[#B47B2B]" />
-            Manager Override PIN (required for Voids & Walkout Write-Offs; demo PIN:{" "}
-            <code className="font-mono-tabular font-bold text-[#1E1916]">9999</code>)
-          </span>
-          <div className="flex items-center gap-2">
-            <input
-              type="password"
-              value={managerPin}
-              onChange={(e) => setManagerPin(e.target.value)}
-              placeholder="Manager PIN"
-              className="w-28 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2.5 py-1 font-mono-tabular text-xs"
-            />
-            {pinError && <span className="font-semibold text-[#B91C1C]">{pinError}</span>}
-          </div>
-        </div>
-
-        {/* Active Waiter Calls Banner */}
-        {activeCalls.length > 0 && (
-          <section className="mt-4 rounded-lg border border-[#B47B2B] bg-[#FEF3C7] p-4">
-            <div className="mb-2.5 flex items-center gap-2 text-sm font-bold text-[#78350F]">
-              <BellRing className="h-4 w-4" />
-              Active Waiter Calls ({activeCalls.length})
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-[#1E1916]">
+                {t.staff.consoleTitle}
+              </h1>
+              {sessionUser && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DED4C6] bg-white px-3 py-0.5 text-xs font-semibold text-[#5C5046]">
+                  <span>{t.staff.signedInAs}:</span>
+                  <span className="text-[#1E1916]">{sessionUser.name}</span>
+                  <span className="rounded bg-[#F1EAE0] px-1.5 py-0.5 font-mono-tabular text-[11px] font-bold text-[#8C5C1A]">
+                    {t.common.roles[sessionUser.role]}
+                  </span>
+                </span>
+              )}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <p className="mt-1 text-xs text-[#5C5046]">{activeSummary}</p>
+          </div>
+
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            {canSwitchLens && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[#5C5046]">
+                  {t.staff.roleLensLabel}:
+                </span>
+                {FOH_LENSES.map((lens) => (
+                  <button
+                    key={lens}
+                    type="button"
+                    onClick={() => setRoleLens(lens)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      roleLens === lens
+                        ? "border-[#1E1916] bg-[#1E1916] text-[#FAF7F2]"
+                        : "border-[#DED4C6] bg-white text-[#5C5046] hover:border-[#B47B2B]"
+                    }`}
+                  >
+                    {lens === "all" ? t.staff.allFoh : t.common.roles[lens]}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {(roleLens === "all" || roleLens === "host" || roleLens === "waiter") && (
+              <div className="flex flex-wrap gap-1.5">
+                {(["all", "active", "billing", "turnover"] as FilterMode[]).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFilter(f)}
+                    className={`rounded border px-3 py-1 text-xs font-semibold transition-colors ${
+                      filter === f
+                        ? "border-[#B47B2B] bg-[#B47B2B] text-[#1E1916]"
+                        : "border-[#DED4C6] bg-white text-[#5C5046] hover:border-[#B47B2B]"
+                    }`}
+                  >
+                    {t.staff.filters[f]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Urgent Waiter Call Banner */}
+        {showUrgentCalls && activeCalls.length > 0 && (
+          <section className="mb-6 rounded-lg border-2 border-[#B91C1C] bg-[#FEF2F2] p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#991B1B]">
+              <BellRing className="h-4 w-4 animate-pulse" />
+              <span>
+                {t.staff.urgentCalls} ({activeCalls.length})
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
               {activeCalls.map((call) => (
                 <div
                   key={call.id}
-                  className="flex items-center justify-between gap-2 rounded border border-[#B47B2B]/40 bg-white px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 rounded border border-[#FECACA] bg-white p-3"
                 >
                   <div>
-                    <span className="font-mono-tabular font-bold">
-                      Table {String(call.tableNumber).padStart(2, "0")}
-                    </span>
-                    <span className="ml-1.5 text-[#5C5046]">· {call.reason}</span>
+                    <div className="font-mono-tabular text-xs font-bold text-[#991B1B]">
+                      {t.common.table} {call.tableNumber} · {call.reason}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[#5C5046]">
+                      {new Date(call.createdAt).toLocaleTimeString()} ·{" "}
+                      {call.status.toUpperCase()}
+                    </div>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex gap-1.5">
                     {call.status === "pending" && (
                       <button
                         type="button"
                         onClick={() => updateWaiterCall(call.id, "acknowledged")}
-                        className="rounded bg-[#FEF3C7] px-2 py-1 font-semibold text-[#92400E]"
+                        className="rounded border border-[#B47B2B] bg-[#FEF3C7] px-2.5 py-1 text-xs font-semibold text-[#78350F]"
                       >
-                        Ack
+                        {t.staff.acknowledge}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => updateWaiterCall(call.id, "resolved")}
-                      className="rounded bg-[#2D6A4F] px-2 py-1 font-semibold text-white"
+                      className="rounded bg-[#2D6A4F] px-2.5 py-1 text-xs font-semibold text-white"
                     >
-                      Done
+                      {t.staff.resolve}
                     </button>
                   </div>
                 </div>
@@ -246,21 +468,144 @@ export default function StaffDashboardPage() {
           </section>
         )}
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
-          {/* Floor Table Cards */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {filteredTables.map((table: DiningTable) => {
-              const tableOrders = state.orders.filter((o) => o.tableNumber === table.tableNumber);
+        {/* Dedicated Runner Pass Queue */}
+        {roleLens === "runner" && (
+          <section className="mb-6 rounded-lg border border-[#DED4C6] bg-white p-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#1E1916]">
+              <Utensils className="h-4 w-4 text-[#B47B2B]" />
+              <span>{t.staff.runnerQueueTitle}</span>
+            </h2>
+            {runnerOrders.length === 0 ? (
+              <p className="text-xs text-[#5C5046]">{t.staff.runnerEmpty}</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {runnerOrders.map((order) => (
+                  <div
+                    key={order.id}
+                    className={`rounded-lg border p-3.5 ${
+                      order.status === "ready"
+                        ? "border-[#2D6A4F] bg-[#E6F4EA]/50"
+                        : "border-[#DED4C6] bg-[#FAF7F2]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-tabular text-sm font-bold text-[#1E1916]">
+                        {t.common.table} {order.tableNumber} · C{order.courseNumber}
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 font-mono-tabular text-[11px] font-bold uppercase ${
+                          order.status === "ready"
+                            ? "bg-[#2D6A4F] text-white"
+                            : "bg-[#B47B2B] text-white"
+                        }`}
+                      >
+                        {t.common.statuses[order.status]}
+                      </span>
+                    </div>
+                    <ul className="mt-2 space-y-1 text-xs">
+                      {order.items
+                        .filter((i) => i.itemStatus !== "voided" && i.itemStatus !== "cancelled")
+                        .map((i) => (
+                          <li key={i.id} className="flex justify-between">
+                            <span>
+                              <strong className="font-mono-tabular">{i.quantity}×</strong> {i.name}
+                            </span>
+                            <span className="text-[#5C5046]">{i.station}</span>
+                          </li>
+                        ))}
+                    </ul>
+                    {order.status === "ready" && (
+                      <button
+                        type="button"
+                        onClick={() => advanceOrderStatus(order.id, "served")}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded bg-[#2D6A4F] px-3 py-2 text-xs font-bold text-white"
+                      >
+                        <CheckCheck className="h-4 w-4" />
+                        <span>{t.staff.actions.markServed}</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Dedicated Busser Turnover Queue */}
+        {roleLens === "busser" && (
+          <section className="mb-6 rounded-lg border border-[#DED4C6] bg-white p-4">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#1E1916]">
+              <Sparkles className="h-4 w-4 text-[#B47B2B]" />
+              <span>{t.staff.busserQueueTitle}</span>
+            </h2>
+            {turnoverTables.length === 0 ? (
+              <p className="text-xs text-[#5C5046]">{t.staff.busserEmpty}</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {turnoverTables.map((tbl) => (
+                  <div
+                    key={tbl.tableNumber}
+                    className="flex flex-col justify-between rounded-lg border border-[#DED4C6] bg-[#FAF7F2] p-4"
+                  >
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-mono-tabular text-base font-bold">{tbl.label}</div>
+                        <div className="text-xs text-[#5C5046]">{tbl.section}</div>
+                      </div>
+                      <StatusBadge status={tbl.status} />
+                    </div>
+                    {renderPrimaryTableAction(tbl, 0)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Main Floor / Cashier Workspace */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:col-span-2">
+            {(roleLens === "cashier"
+              ? state.tables.filter((tbl) => {
+                  const hasPendingPay = state.payments.some(
+                    (p) => p.tableNumber === tbl.tableNumber && p.status === "requested"
+                  );
+                  return (
+                    hasPendingPay ||
+                    tbl.status === "payment_requested" ||
+                    tbl.status === "served" ||
+                    tbl.status === "paid"
+                  );
+                })
+              : filteredTables
+            ).map((table) => {
+              const tableOrders = state.orders.filter(
+                (o) => o.tableNumber === table.tableNumber
+              );
               const tablePayments = state.payments.filter(
                 (p) => p.tableNumber === table.tableNumber
               );
-              const activeSession = state.sessions.find((s) => s.id === table.activeSessionId);
-              const subtotal = tableOrders.reduce((s, o) => s + o.totalBdt, 0);
+              const subtotal = tableOrders.reduce(
+                (acc, o) =>
+                  acc +
+                  o.items
+                    .filter((i) => i.itemStatus !== "voided" && i.itemStatus !== "cancelled")
+                    .reduce(
+                      (s, i) => s + (i.unitPriceBdt + i.modifierUpchargeBdt) * i.quantity,
+                      0
+                    ),
+                0
+              );
               const breakdown = calculateBillBreakdown(subtotal, state.settings);
-              const confirmedPaid = tablePayments
+              const confirmedPaidTotal = tablePayments
                 .filter((p) => p.status === "confirmed")
                 .reduce((s, p) => s + p.amountBdt, 0);
-              const remainingBalance = Math.max(0, breakdown.totalBdt - confirmedPaid);
+              const remainingBalance = Math.max(0, breakdown.totalBdt - confirmedPaidTotal);
+
+              const activeSession = table.activeSessionId
+                ? state.sessions.find((s) => s.id === table.activeSessionId)
+                : null;
+              const primaryAction = renderPrimaryTableAction(table, remainingBalance);
 
               return (
                 <article
@@ -268,87 +613,98 @@ export default function StaffDashboardPage() {
                   className="flex flex-col justify-between rounded-lg border border-[#DED4C6] bg-white p-4"
                 >
                   <div>
+                    {/* Card Header */}
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="font-mono-tabular text-lg font-bold">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-mono-tabular text-base font-bold text-[#1E1916]">
                             {table.label}
                           </h2>
-                          <span className="text-xs text-[#5C5046]">· {table.section}</span>
+                          <span className="rounded bg-[#F1EAE0] px-1.5 py-0.5 text-[11px] font-medium text-[#5C5046]">
+                            {table.section}
+                          </span>
+                          {table.mergedIntoTable && (
+                            <span className="inline-flex items-center gap-1 rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono-tabular text-[11px] font-semibold text-[#92400E]">
+                              {t.staff.mergedInto}
+                              {table.mergedIntoTable}
+                              {showHostTools && (
+                                <button
+                                  type="button"
+                                  onClick={() => unmergeTable(table.tableNumber, table.assignedWaiter)}
+                                  className="ml-1 underline"
+                                >
+                                  {t.staff.unmerge}
+                                </button>
+                              )}
+                            </span>
+                          )}
                         </div>
+
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5C5046]">
                           <span className="inline-flex items-center gap-1">
                             <Users className="h-3.5 w-3.5" />
-                            {table.guestCount > 0
-                              ? `${table.guestCount} Guests`
-                              : `${table.capacity} Seats`}
+                            {table.guestCount}/{table.capacity}
                           </span>
-                          <span>· Waiter: {table.assignedWaiter}</span>
-                          {activeSession?.sessionToken && (
-                            <span className="rounded bg-[#EDE5D9] px-1.5 py-0.5 font-mono-tabular text-[10px] font-bold text-[#1E1916]">
-                              Code: {activeSession.sessionToken}
+                          <span>· {table.assignedWaiter}</span>
+                          {activeSession && (
+                            <span className="rounded bg-[#FAF7F2] px-1.5 py-0.5 font-mono-tabular text-[11px] font-semibold text-[#8C5C1A]">
+                              {t.staff.sessionCode}: {activeSession.sessionToken}
                             </span>
-                          )}
-                          {table.mergedIntoTable && (
-                            <button
-                              type="button"
-                              onClick={() => unmergeTable(table.tableNumber, table.assignedWaiter)}
-                              className="rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold text-[#78350F] underline"
-                            >
-                              Merged → T{table.mergedIntoTable} (Unmerge)
-                            </button>
                           )}
                         </div>
                       </div>
                       <StatusBadge status={hydrated ? table.status : "available"} />
                     </div>
 
-                    {/* Orders Summary */}
-                    {tableOrders.length > 0 && (
-                      <div className="mt-3 space-y-2 border-t border-[#EDE5D9] pt-3">
+                    {/* Primary Next Action (1 prominent, unambiguous button) */}
+                    {primaryAction && <div className="mt-3">{primaryAction}</div>}
+
+                    {/* Active Orders (shown for Waiter / Runner / All) */}
+                    {showTableOrders && tableOrders.length > 0 && (
+                      <div className="mt-3 space-y-2 border-t border-[#EDE5D9] pt-2.5">
                         {tableOrders.map((order) => (
                           <div
                             key={order.id}
                             className="rounded border border-[#EDE5D9] bg-[#FAF7F2] p-2.5 text-xs"
                           >
-                            <div className="flex items-center justify-between font-semibold">
-                              <span className="font-mono-tabular">
-                                Order #{order.id.slice(-4)} · {order.status.toUpperCase()}
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono-tabular font-bold">
+                                #{order.id.slice(0, 6)} · C{order.courseNumber}
+                                {order.courseStatus === "held" ? " (HELD)" : ""}
                               </span>
-                              <span className="font-mono-tabular">
-                                {formatMoney(order.totalBdt, state.settings.currency)}
+                              <span className="font-mono-tabular uppercase text-[#8C5C1A]">
+                                {t.common.statuses[order.status]}
                               </span>
                             </div>
+
                             <ul className="mt-1.5 space-y-1">
-                              {order.items.map((it) => (
+                              {order.items.map((item) => (
                                 <li
-                                  key={it.id}
-                                  className={`flex items-center justify-between ${
-                                    it.itemStatus === "voided" || it.itemStatus === "cancelled"
-                                      ? "line-through opacity-50"
-                                      : ""
+                                  key={item.id}
+                                  className={`flex items-center justify-between gap-2 ${
+                                    item.itemStatus === "voided" ? "line-through opacity-50" : ""
                                   }`}
                                 >
                                   <span>
-                                    {it.quantity}× {it.name} (S{it.seatNumber})
+                                    <span className="font-mono-tabular font-semibold">
+                                      {item.quantity}×
+                                    </span>{" "}
+                                    {item.name}
+                                    {item.allergyNote ? ` (${item.allergyNote})` : ""}
                                   </span>
-                                    {it.itemStatus === "active" && (
+                                  {item.itemStatus !== "voided" &&
+                                    (roleLens === "all" || roleLens === "waiter") && (
                                       <button
                                         type="button"
                                         onClick={async () => {
                                           const mgr = await verifyManagerPin();
                                           if (mgr) {
-                                            voidOrderItem(
-                                              order.id,
-                                              it.id,
-                                              "FOH_VOID",
-                                              mgr
-                                            );
+                                            voidOrderItem(order.id, item.id, mgr, "FOH Void");
                                           }
                                         }}
-                                        className="text-[10px] font-semibold text-[#B91C1C] underline"
+                                        className="rounded border border-[#B91C1C]/40 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#B91C1C]"
                                       >
-                                        Void
+                                        {t.staff.actions.voidItem}
                                       </button>
                                     )}
                                 </li>
@@ -362,7 +718,8 @@ export default function StaffDashboardPage() {
                                   onClick={() => fireCourse(order.id, table.assignedWaiter)}
                                   className="inline-flex items-center gap-1 rounded bg-[#B47B2B] px-2 py-1 font-semibold text-white"
                                 >
-                                  Fire Course {order.courseNumber}
+                                  <Flame className="h-3 w-3" />
+                                  {t.staff.actions.fireCourse} {order.courseNumber}
                                 </button>
                               )}
                               {order.status === "ordered" && order.courseStatus !== "held" && (
@@ -372,7 +729,7 @@ export default function StaffDashboardPage() {
                                   className="inline-flex items-center gap-1 rounded bg-[#B47B2B] px-2 py-1 font-semibold text-white"
                                 >
                                   <ChefHat className="h-3 w-3" />
-                                  Prep
+                                  {t.staff.actions.startPrep}
                                 </button>
                               )}
                               {order.status === "preparing" && (
@@ -382,7 +739,7 @@ export default function StaffDashboardPage() {
                                   className="inline-flex items-center gap-1 rounded bg-[#1E1916] px-2 py-1 font-semibold text-white"
                                 >
                                   <Utensils className="h-3 w-3" />
-                                  Ready
+                                  {t.staff.actions.markReady}
                                 </button>
                               )}
                               {order.status === "ready" && (
@@ -392,7 +749,7 @@ export default function StaffDashboardPage() {
                                   className="inline-flex items-center gap-1 rounded bg-[#2D6A4F] px-2 py-1 font-semibold text-white"
                                 >
                                   <CheckCheck className="h-3 w-3" />
-                                  Serve
+                                  {t.staff.actions.markServed}
                                 </button>
                               )}
                             </div>
@@ -401,8 +758,8 @@ export default function StaffDashboardPage() {
                       </div>
                     )}
 
-                    {/* Payment Requests */}
-                    {tablePayments.length > 0 && (
+                    {/* Payment Requests (shown for Cashier / All) */}
+                    {showBillingControls && tablePayments.length > 0 && (
                       <div className="mt-3 space-y-1.5 border-t border-[#EDE5D9] pt-2.5">
                         {tablePayments.map((p) => (
                           <div
@@ -421,13 +778,17 @@ export default function StaffDashboardPage() {
                             {p.status === "requested" ? (
                               <button
                                 type="button"
-                                onClick={() => confirmPayment(p.id, "FOH Cashier")}
+                                onClick={() =>
+                                  confirmPayment(p.id, sessionUser?.name || "FOH Cashier")
+                                }
                                 className="rounded bg-[#2D6A4F] px-2.5 py-1 font-bold text-white"
                               >
-                                Confirm Paid
+                                {t.staff.actions.confirmPaid}
                               </button>
                             ) : (
-                              <span className="font-bold text-[#2D6A4F]">CONFIRMED</span>
+                              <span className="font-bold text-[#2D6A4F]">
+                                {t.staff.actions.confirmed}
+                              </span>
                             )}
                           </div>
                         ))}
@@ -435,175 +796,32 @@ export default function StaffDashboardPage() {
                     )}
                   </div>
 
-                  {/* Table Operations Footer */}
-                  <div className="mt-4 space-y-2 border-t border-[#EDE5D9] pt-3">
+                  {/* Clean Table Footer + Collapsible Secondary Tools */}
+                  <div className="mt-4 space-y-2.5 border-t border-[#EDE5D9] pt-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <Link
                         href={`/t/${table.tableNumber}`}
                         className="inline-flex items-center gap-1 font-semibold text-[#8C5C1A] hover:underline"
                       >
-                        QR Portal <ExternalLink className="h-3 w-3" />
+                        {t.staff.qrPortal} <ExternalLink className="h-3 w-3" />
                       </Link>
                       {subtotal > 0 && (
-                        <span className="font-mono-tabular font-bold">
-                          Est. Total: {formatMoney(breakdown.totalBdt, state.settings.currency)}
+                        <span className="font-mono-tabular font-bold text-[#1E1916]">
+                          {t.staff.estTotal}:{" "}
+                          {formatMoney(breakdown.totalBdt, state.settings.currency)}
+                          {remainingBalance > 0 && remainingBalance < breakdown.totalBdt
+                            ? ` (${t.staff.remainingBal}: ${formatMoney(
+                                remainingBalance,
+                                state.settings.currency
+                              )})`
+                            : ""}
                         </span>
                       )}
                     </div>
 
-                    {/* Turnover & Floor Buttons */}
-                    <div className="flex flex-wrap gap-1.5">
-                      {table.status === "paid" && (
-                        <button
-                          type="button"
-                          onClick={() => advanceTurnoverStatus(table.tableNumber, "dirty")}
-                          className="inline-flex items-center gap-1 rounded border border-[#C2410C]/40 bg-[#FFEDD5] px-2.5 py-1 text-xs font-semibold text-[#9A3412]"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Guests Departed (Dirty)
-                        </button>
-                      )}
-                      {table.status === "dirty" && (
-                        <button
-                          type="button"
-                          onClick={() => advanceTurnoverStatus(table.tableNumber, "bussing")}
-                          className="inline-flex items-center gap-1 rounded bg-[#EA580C] px-2.5 py-1 text-xs font-semibold text-white"
-                        >
-                          Start Bussing
-                        </button>
-                      )}
-                      {table.status === "bussing" && (
-                        <button
-                          type="button"
-                          onClick={() => advanceTurnoverStatus(table.tableNumber, "cleaning")}
-                          className="inline-flex items-center gap-1 rounded bg-[#0284C7] px-2.5 py-1 text-xs font-semibold text-white"
-                        >
-                          Sanitize
-                        </button>
-                      )}
-                      {(table.status === "cleaning" || table.status === "paid") && (
-                        <button
-                          type="button"
-                          onClick={() => advanceTurnoverStatus(table.tableNumber, "available")}
-                          className="inline-flex items-center gap-1 rounded bg-[#2D6A4F] px-2.5 py-1 text-xs font-semibold text-white"
-                        >
-                          <Sparkles className="h-3 w-3" />
-                          Mark Ready
-                        </button>
-                      )}
-                      {table.status !== "available" &&
-                        table.status !== "dirty" &&
-                        table.status !== "bussing" &&
-                        table.status !== "cleaning" && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextWaiter =
-                                  table.assignedWaiter === "Karim"
-                                    ? "Nadia"
-                                    : table.assignedWaiter === "Nadia"
-                                    ? "Rafi"
-                                    : "Karim";
-                                handoverTable(table.tableNumber, nextWaiter, table.assignedWaiter);
-                              }}
-                              className="inline-flex items-center gap-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 text-[11px] font-semibold"
-                            >
-                              <UserCheck className="h-3 w-3" />
-                              Handover
-                            </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const mgr = await verifyManagerPin();
-                                if (mgr) writeOffWalkout(table.tableNumber, mgr, "Walkout write-off");
-                              }}
-                              className="inline-flex items-center gap-1 rounded border border-[#B91C1C]/40 bg-white px-2 py-1 text-[11px] font-semibold text-[#B91C1C]"
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              Walkout
-                            </button>
-                          </>
-                        )}
-                    </div>
-
-                    {/* Transfer Table */}
-                    {table.status !== "available" &&
-                      table.status !== "dirty" &&
-                      availableTables.length > 0 && (
-                        <div className="flex items-center gap-1.5 pt-1">
-                          <select
-                            value={transferTarget[table.tableNumber] ?? availableTables[0].tableNumber}
-                            onChange={(e) =>
-                              setTransferTarget((prev) => ({
-                                ...prev,
-                                [table.tableNumber]: Number(e.target.value),
-                              }))
-                            }
-                            className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 text-xs"
-                          >
-                            {availableTables.map((at) => (
-                              <option key={at.tableNumber} value={at.tableNumber}>
-                                Move to {at.label} ({at.section})
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              transferTable(
-                                table.tableNumber,
-                                transferTarget[table.tableNumber] ?? availableTables[0].tableNumber
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded bg-[#1E1916] px-2.5 py-1 text-xs font-semibold text-white"
-                          >
-                            <ArrowRightLeft className="h-3 w-3" />
-                            Move
-                          </button>
-                        </div>
-                      )}
-
-                    {/* Merge Table & Mixed-Tender Partial Settlement */}
-                    {table.status !== "available" &&
-                      table.status !== "dirty" &&
-                      !table.mergedIntoTable &&
-                      availableTables.length > 0 && (
-                        <div className="flex items-center gap-1.5 pt-1">
-                          <select
-                            value={mergeTarget[table.tableNumber] ?? availableTables[0].tableNumber}
-                            onChange={(e) =>
-                              setMergeTarget((prev) => ({
-                                ...prev,
-                                [table.tableNumber]: Number(e.target.value),
-                              }))
-                            }
-                            className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 text-xs"
-                          >
-                            {availableTables.map((at) => (
-                              <option key={at.tableNumber} value={at.tableNumber}>
-                                Merge +{at.label}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              mergeTables(
-                                table.tableNumber,
-                                mergeTarget[table.tableNumber] ?? availableTables[0].tableNumber,
-                                table.assignedWaiter
-                              )
-                            }
-                            className="rounded border border-[#B47B2B] bg-[#FEF3C7] px-2.5 py-1 text-xs font-semibold text-[#78350F]"
-                          >
-                            Merge
-                          </button>
-                        </div>
-                      )}
-
-                    {remainingBalance > 0 && (
-                      <div className="flex items-center gap-1.5 pt-1 text-xs">
+                    {/* Mixed-Tender Partial Settlement (Cashier / All) */}
+                    {showBillingControls && remainingBalance > 0 && (
+                      <div className="flex items-center gap-1.5 text-xs">
                         <input
                           type="number"
                           min={1}
@@ -615,13 +833,15 @@ export default function StaffDashboardPage() {
                               [table.tableNumber]: e.target.value,
                             }))
                           }
-                          placeholder={`Partial (Bal: ${remainingBalance})`}
-                          className="w-36 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 font-mono-tabular text-xs"
+                          placeholder={`${t.staff.actions.partialPlaceholder} (${remainingBalance})`}
+                          className="w-32 rounded border border-[#DED4C6] bg-[#FAF7F2] px-2 py-1 font-mono-tabular text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => {
-                            const amt = Number(partialCashInput[table.tableNumber] || remainingBalance);
+                            const amt = Number(
+                              partialCashInput[table.tableNumber] || remainingBalance
+                            );
                             if (amt <= 0) return;
                             requestPayment({
                               tableNumber: table.tableNumber,
@@ -632,16 +852,21 @@ export default function StaffDashboardPage() {
                               receiptRequested: true,
                               overrideAmountBdt: amt,
                             });
-                            setPartialCashInput((prev) => ({ ...prev, [table.tableNumber]: "" }));
+                            setPartialCashInput((prev) => ({
+                              ...prev,
+                              [table.tableNumber]: "",
+                            }));
                           }}
-                          className="rounded border border-[#DED4C6] bg-white px-2 py-1 text-[11px] font-semibold hover:border-[#1E1916]"
+                          className="rounded border border-[#DED4C6] bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-[#1E1916]"
                         >
-                          +Cash
+                          {t.staff.actions.collectCash}
                         </button>
                         <button
                           type="button"
                           onClick={() => {
-                            const amt = Number(partialCashInput[table.tableNumber] || remainingBalance);
+                            const amt = Number(
+                              partialCashInput[table.tableNumber] || remainingBalance
+                            );
                             if (amt <= 0) return;
                             requestPayment({
                               tableNumber: table.tableNumber,
@@ -652,167 +877,330 @@ export default function StaffDashboardPage() {
                               receiptRequested: true,
                               overrideAmountBdt: amt,
                             });
-                            setPartialCashInput((prev) => ({ ...prev, [table.tableNumber]: "" }));
+                            setPartialCashInput((prev) => ({
+                              ...prev,
+                              [table.tableNumber]: "",
+                            }));
                           }}
-                          className="rounded border border-[#DED4C6] bg-white px-2 py-1 text-[11px] font-semibold hover:border-[#1E1916]"
+                          className="rounded border border-[#DED4C6] bg-white px-2.5 py-1 text-[11px] font-semibold hover:border-[#1E1916]"
                         >
-                          +POS
+                          {t.staff.actions.collectPos}
                         </button>
                       </div>
                     )}
+
+                    {/* Collapsible Secondary Floor & Override Tools */}
+                    {showHostTools &&
+                      table.status !== "available" &&
+                      table.status !== "dirty" &&
+                      table.status !== "bussing" &&
+                      table.status !== "cleaning" && (
+                        <details className="rounded border border-[#EDE5D9] bg-[#FAF7F2] px-2.5 py-1.5 text-xs">
+                          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#5C5046]">
+                            <span>{t.staff.moreActions}</span>
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </summary>
+                          <div className="mt-2.5 space-y-2 border-t border-[#EDE5D9] pt-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextWaiter =
+                                    table.assignedWaiter === "Karim"
+                                      ? "Nadia"
+                                      : table.assignedWaiter === "Nadia"
+                                      ? "Rafi"
+                                      : "Karim";
+                                  handoverTable(
+                                    table.tableNumber,
+                                    nextWaiter,
+                                    table.assignedWaiter
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-[#DED4C6] bg-white px-2 py-1 text-[11px] font-semibold"
+                              >
+                                <UserCheck className="h-3 w-3" />
+                                {t.staff.actions.handover}
+                              </button>
+                              {(roleLens === "all" || roleLens === "waiter") && (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const mgr = await verifyManagerPin();
+                                    if (mgr) {
+                                      writeOffWalkout(
+                                        table.tableNumber,
+                                        mgr,
+                                        "Walkout write-off"
+                                      );
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded border border-[#B91C1C]/40 bg-white px-2 py-1 text-[11px] font-semibold text-[#B91C1C]"
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                  {t.staff.actions.walkout}
+                                </button>
+                              )}
+                            </div>
+
+                            {availableTables.length > 0 && (
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={
+                                    transferTarget[table.tableNumber] ??
+                                    availableTables[0].tableNumber
+                                  }
+                                  onChange={(e) =>
+                                    setTransferTarget((prev) => ({
+                                      ...prev,
+                                      [table.tableNumber]: Number(e.target.value),
+                                    }))
+                                  }
+                                  className="flex-1 rounded border border-[#DED4C6] bg-white px-2 py-1 text-xs"
+                                >
+                                  {availableTables.map((at) => (
+                                    <option key={at.tableNumber} value={at.tableNumber}>
+                                      {at.label} ({at.section})
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    transferTable(
+                                      table.tableNumber,
+                                      transferTarget[table.tableNumber] ??
+                                        availableTables[0].tableNumber
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1 rounded bg-[#1E1916] px-2.5 py-1 text-xs font-semibold text-white"
+                                >
+                                  <ArrowRightLeft className="h-3 w-3" />
+                                  {t.staff.actions.moveTable}
+                                </button>
+                              </div>
+                            )}
+
+                            {!table.mergedIntoTable && availableTables.length > 0 && (
+                              <div className="flex items-center gap-1.5">
+                                <select
+                                  value={
+                                    mergeTarget[table.tableNumber] ??
+                                    availableTables[0].tableNumber
+                                  }
+                                  onChange={(e) =>
+                                    setMergeTarget((prev) => ({
+                                      ...prev,
+                                      [table.tableNumber]: Number(e.target.value),
+                                    }))
+                                  }
+                                  className="flex-1 rounded border border-[#DED4C6] bg-white px-2 py-1 text-xs"
+                                >
+                                  {availableTables.map((at) => (
+                                    <option key={at.tableNumber} value={at.tableNumber}>
+                                      +{at.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mergeTables(
+                                      table.tableNumber,
+                                      mergeTarget[table.tableNumber] ??
+                                        availableTables[0].tableNumber,
+                                      table.assignedWaiter
+                                    )
+                                  }
+                                  className="rounded border border-[#B47B2B] bg-[#FEF3C7] px-2.5 py-1 text-xs font-semibold text-[#78350F]"
+                                >
+                                  {t.staff.actions.mergeTable}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </details>
+                      )}
                   </div>
                 </article>
               );
             })}
           </div>
 
-          {/* Right Rail: Cashier Drawer + Live Notification Feed */}
+          {/* Right Rail: Scoped by Role */}
           <aside className="space-y-4">
-            {/* Cashier Drawer */}
-            <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-[#1E1916]">
-                <Wallet className="h-4 w-4 text-[#B47B2B]" />
-                Cashier Drawer Session
-              </h2>
-              {!openDrawer ? (
-                <div className="mt-3 space-y-2.5">
-                  <label className="block text-xs text-[#5C5046]">
-                    Opening Float ({state.settings.currency})
-                  </label>
-                  <input
-                    type="number"
-                    value={openingFloat}
-                    onChange={(e) => setOpeningFloat(e.target.value)}
-                    className="w-full rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-1.5 font-mono-tabular text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => openCashDrawer("Farhana", Number(openingFloat) || 5000)}
-                    className="w-full rounded bg-[#1E1916] px-3 py-2 text-xs font-bold text-white"
-                  >
-                    Open Shift Cash Drawer
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-3 space-y-3 text-xs">
-                  <div className="rounded bg-[#FAF7F2] p-2.5">
-                    <div className="flex justify-between">
-                      <span className="text-[#5C5046]">Cashier</span>
-                      <span className="font-bold">{openDrawer.cashierName}</span>
-                    </div>
-                    <div className="mt-1 flex justify-between">
-                      <span className="text-[#5C5046]">Opening Float</span>
-                      <span className="font-mono-tabular font-bold">
-                        {formatMoney(openDrawer.openingFloatBdt, state.settings.currency)}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] italic text-[#8C5C1A]">
-                      Expected cash hidden until Blind Close.
-                    </p>
-                  </div>
+            {/* Manager Override PIN (only for All FOH & Waiter) */}
+            {showManagerPinRail && (
+              <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[#1E1916]">
+                  <ShieldAlert className="h-4 w-4 text-[#B47B2B]" />
+                  {t.staff.managerPinTitle}
+                </h2>
+                <p className="mt-1 text-xs text-[#5C5046]">{t.staff.managerPinHint}</p>
+                <input
+                  type="password"
+                  value={managerPin}
+                  onChange={(e) => {
+                    setManagerPin(e.target.value);
+                    setPinError(null);
+                  }}
+                  placeholder={t.staff.managerPinPlaceholder}
+                  className="mt-2.5 w-full rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-1.5 font-mono-tabular text-sm"
+                />
+                {pinError && <p className="mt-1.5 text-xs font-semibold text-[#B91C1C]">{pinError}</p>}
+              </section>
+            )}
 
-                  {/* Paid-Out / Safe Drop */}
-                  <div className="space-y-1.5 border-t border-[#EDE5D9] pt-2.5">
-                    <div className="font-semibold text-[#5C5046]">Petty Cash / Safe Drop</div>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="number"
-                        placeholder="Amount"
-                        value={moveAmount}
-                        onChange={(e) => setMoveAmount(e.target.value)}
-                        className="w-24 rounded border border-[#DED4C6] px-2 py-1 font-mono-tabular"
-                      />
-                      <input
-                        type="text"
-                        value={moveReason}
-                        onChange={(e) => setMoveReason(e.target.value)}
-                        className="flex-1 rounded border border-[#DED4C6] px-2 py-1"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!Number(moveAmount)) return;
-                          recordCashMovement(
-                            openDrawer.id,
-                            "paid_out",
-                            Number(moveAmount),
-                            moveReason,
-                            openDrawer.cashierName
-                          );
-                          setMoveAmount("");
-                        }}
-                        className="rounded border border-[#DED4C6] bg-[#FAF7F2] py-1 font-semibold"
-                      >
-                        Paid-Out
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!Number(moveAmount)) return;
-                          recordCashMovement(
-                            openDrawer.id,
-                            "safe_drop",
-                            Number(moveAmount),
-                            "SAFE_DROP",
-                            openDrawer.cashierName
-                          );
-                          setMoveAmount("");
-                        }}
-                        className="rounded border border-[#DED4C6] bg-[#FAF7F2] py-1 font-semibold"
-                      >
-                        Safe Drop
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Blind Close */}
-                  <div className="space-y-1.5 border-t border-[#EDE5D9] pt-2.5">
-                    <div className="font-semibold text-[#1E1916]">Blind Close Drawer</div>
+            {/* Cashier Drawer (only for All FOH & Cashier) */}
+            {showCashierRail && (
+              <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-[#1E1916]">
+                  <Wallet className="h-4 w-4 text-[#B47B2B]" />
+                  {t.staff.cashDrawerTitle}
+                </h2>
+                {!openDrawer ? (
+                  <div className="mt-3 space-y-2.5">
+                    <label className="block text-xs text-[#5C5046]">
+                      {t.staff.openingFloat} ({state.settings.currency})
+                    </label>
                     <input
                       type="number"
-                      placeholder="Counted physical cash"
-                      value={blindCountInput}
-                      onChange={(e) => setBlindCountInput(e.target.value)}
-                      className="w-full rounded border border-[#DED4C6] px-2.5 py-1.5 font-mono-tabular"
+                      value={openingFloat}
+                      onChange={(e) => setOpeningFloat(e.target.value)}
+                      className="w-full rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-1.5 font-mono-tabular text-sm"
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!blindCountInput) return;
-                        blindCloseDrawer(
-                          openDrawer.id,
-                          Number(blindCountInput),
-                          openDrawer.cashierName
-                        );
-                        setBlindCountInput("");
-                      }}
-                      className="w-full rounded bg-[#B47B2B] py-2 font-bold text-[#1E1916]"
+                      onClick={() =>
+                        openCashDrawer(
+                          sessionUser?.name || "Farhana",
+                          Number(openingFloat) || 5000
+                        )
+                      }
+                      className="w-full rounded bg-[#1E1916] px-3 py-2 text-xs font-bold text-white"
                     >
-                      Submit Blind Cash Count
+                      {t.staff.openDrawerBtn}
                     </button>
                   </div>
-                </div>
-              )}
-            </section>
+                ) : (
+                  <div className="mt-3 space-y-3 text-xs">
+                    <div className="rounded bg-[#FAF7F2] p-2.5">
+                      <div className="flex justify-between">
+                        <span className="text-[#5C5046]">{t.staff.cashierLabel}</span>
+                        <span className="font-bold">{openDrawer.cashierName}</span>
+                      </div>
+                      <div className="mt-1 flex justify-between">
+                        <span className="text-[#5C5046]">{t.staff.openingFloat}</span>
+                        <span className="font-mono-tabular font-bold">
+                          {formatMoney(openDrawer.openingFloatBdt, state.settings.currency)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] italic text-[#8C5C1A]">
+                        {t.staff.blindCloseHint}
+                      </p>
+                    </div>
 
-            {/* Live Notification Feed */}
+                    <div className="space-y-1.5 border-t border-[#EDE5D9] pt-2.5">
+                      <div className="font-semibold text-[#5C5046]">{t.staff.pettyCashTitle}</div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="number"
+                          placeholder={t.staff.amountPlaceholder}
+                          value={moveAmount}
+                          onChange={(e) => setMoveAmount(e.target.value)}
+                          className="w-24 rounded border border-[#DED4C6] px-2 py-1 font-mono-tabular"
+                        />
+                        <input
+                          type="text"
+                          value={moveReason}
+                          onChange={(e) => setMoveReason(e.target.value)}
+                          className="flex-1 rounded border border-[#DED4C6] px-2 py-1"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!Number(moveAmount)) return;
+                            recordCashMovement(
+                              openDrawer.id,
+                              "paid_out",
+                              Number(moveAmount),
+                              moveReason,
+                              openDrawer.cashierName
+                            );
+                            setMoveAmount("");
+                          }}
+                          className="rounded border border-[#DED4C6] bg-[#FAF7F2] py-1 font-semibold"
+                        >
+                          {t.staff.paidOut}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!Number(moveAmount)) return;
+                            recordCashMovement(
+                              openDrawer.id,
+                              "safe_drop",
+                              Number(moveAmount),
+                              "SAFE_DROP",
+                              openDrawer.cashierName
+                            );
+                            setMoveAmount("");
+                          }}
+                          className="rounded border border-[#DED4C6] bg-[#FAF7F2] py-1 font-semibold"
+                        >
+                          {t.staff.cashDrop}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 border-t border-[#EDE5D9] pt-2.5">
+                      <div className="font-semibold text-[#1E1916]">{t.staff.blindCloseTitle}</div>
+                      <input
+                        type="number"
+                        placeholder={t.staff.countedCashPlaceholder}
+                        value={blindCountInput}
+                        onChange={(e) => setBlindCountInput(e.target.value)}
+                        className="w-full rounded border border-[#DED4C6] px-2.5 py-1.5 font-mono-tabular"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!blindCountInput) return;
+                          blindCloseDrawer(
+                            openDrawer.id,
+                            Number(blindCountInput),
+                            openDrawer.cashierName
+                          );
+                          setBlindCountInput("");
+                        }}
+                        className="w-full rounded bg-[#B47B2B] py-2 font-bold text-[#1E1916]"
+                      >
+                        {t.staff.closeDrawerBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Live Floor Alerts */}
             <section className="rounded-lg border border-[#DED4C6] bg-white p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-bold">Live Service Feed</h2>
+                <h2 className="text-sm font-bold">{t.staff.notificationsTitle}</h2>
                 {unreadCount > 0 && (
                   <button
                     type="button"
                     onClick={markNotificationsRead}
                     className="text-xs font-semibold text-[#8C5C1A] underline"
                   >
-                    Mark read
+                    {t.staff.markAllRead}
                   </button>
                 )}
               </div>
               {state.notifications.length === 0 ? (
-                <p className="text-xs text-[#5C5046]">No events yet.</p>
+                <p className="text-xs text-[#5C5046]">{t.staff.noNotifications}</p>
               ) : (
                 <ul className="max-h-96 space-y-2 overflow-y-auto pr-1">
                   {state.notifications.map((n) => (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TopRail } from "@/components/TopRail";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { usePlateBeamStore } from "@/lib/store";
 import { KitchenStation } from "@/lib/types";
 import {
@@ -44,6 +45,7 @@ export default function KitchenKdsPage() {
     toggleItem86,
     toggleIngredient86,
   } = usePlateBeamStore();
+  const { t } = useLocale();
 
   const [stationFilter, setStationFilter] = useState<"all" | KitchenStation>("all");
   const [show86Panel, setShow86Panel] = useState(false);
@@ -154,10 +156,10 @@ export default function KitchenKdsPage() {
           <div>
             <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
               <ChefHat className="h-6 w-6 text-[#B47B2B]" />
-              Kitchen & Bar Display System (KDS)
+              {t.kitchen.title}
             </h1>
             <p className="mt-0.5 text-sm text-[#C9BFB5]">
-              Station-routed tickets, live SLA timers, All-Day batch counts & 1-tap 86 sync.
+              {t.kitchen.subtitle}
             </p>
           </div>
 
@@ -168,7 +170,7 @@ export default function KitchenKdsPage() {
               className="inline-flex items-center gap-2 rounded-md border border-[#3E342D] bg-[#2C2520] px-3.5 py-2 text-xs font-bold text-[#FAF7F2] transition-colors hover:border-[#B47B2B]"
             >
               <History className="h-4 w-4 text-[#B47B2B]" />
-              Recall ({bumpedHistoryOrders.length})
+              {t.kitchen.recallBtn} ({bumpedHistoryOrders.length})
             </button>
             <button
               type="button"
@@ -180,7 +182,7 @@ export default function KitchenKdsPage() {
               }`}
             >
               <Ban className="h-4 w-4" />
-              86 Stock Control ({state.menuItems.filter((m) => !m.available).length} Out)
+              {t.kitchen.mark86} ({state.menuItems.filter((m) => !m.available).length})
             </button>
           </div>
         </div>
@@ -189,8 +191,8 @@ export default function KitchenKdsPage() {
         {heldOrders.length > 0 && (
           <section className="mt-4 rounded-lg border border-[#B47B2B]/50 bg-[#1E1916] p-3">
             <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#B47B2B]">
-              <span>Held Courses (Excluded from Active & All-Day)</span>
-              <span>{heldOrders.length} held</span>
+              <span>{t.kitchen.heldCoursesTitle}</span>
+              <span>{heldOrders.length}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {heldOrders.map((ord) => (
@@ -546,7 +548,7 @@ export default function KitchenKdsPage() {
         <div className="flex items-center justify-between border-b border-[#2C2520] pb-3">
           <h2 className="flex items-center gap-2 text-base font-bold">
             <History className="h-4 w-4 text-[#B47B2B]" />
-            Recall Bumped / Served Tickets
+            {t.kitchen.recallDialogTitle}
           </h2>
           <button
             type="button"

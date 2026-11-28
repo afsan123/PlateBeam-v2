@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ModifierDialog } from "@/components/ModifierDialog";
 import { StatusBadge } from "@/components/StatusBadge";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { calculateBillBreakdown, formatMoney } from "@/lib/seed-data";
 import {
   getActiveDaypart,
@@ -80,6 +81,7 @@ export function CustomerTablePortal({
     callWaiter,
     requestPayment,
   } = usePlateBeamStore();
+  const { locale, toggleLocale, t } = useLocale();
 
   const rawTable = useMemo(
     () =>
@@ -410,7 +412,16 @@ export function CustomerTablePortal({
               </div>
             </div>
           </div>
-          <StatusBadge status={hydrated ? table.status : "available"} />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleLocale}
+              className="rounded border border-[#3E342D] bg-[#2C2520] px-2 py-1 text-xs font-semibold text-[#FAF7F2] hover:border-[#B47B2B]"
+            >
+              {locale === "en" ? "বাংলা" : "EN"}
+            </button>
+            <StatusBadge status={hydrated ? table.status : "available"} />
+          </div>
         </div>
       </header>
 
@@ -548,10 +559,10 @@ export function CustomerTablePortal({
               </span>
               <div>
                 <h1 className="text-lg font-bold text-[#1E1916]">
-                  Join {table.label} Group Session
+                  {t.customer.joinSessionTitle}
                 </h1>
                 <p className="text-xs text-[#5C5046]">
-                  Enter the 6-character table code from a tablemate&apos;s Share Link or ask {table.assignedWaiter}.
+                  {t.customer.joinSessionDesc} ({table.assignedWaiter})
                 </p>
               </div>
             </div>
@@ -560,7 +571,7 @@ export function CustomerTablePortal({
                 type="text"
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
-                placeholder="6-CHAR CODE"
+                placeholder={t.customer.enterCodePlaceholder}
                 maxLength={8}
                 className="flex-1 rounded border border-[#DED4C6] bg-[#FAF7F2] px-3 py-2 font-mono-tabular text-sm uppercase"
               />
@@ -574,13 +585,13 @@ export function CustomerTablePortal({
                       window.localStorage.setItem(`pb_table_token_${effectiveTableNumber}`, clean);
                     }
                   } else {
-                    setWaiterToast("Session code does not match this table.");
+                    setWaiterToast(t.customer.invalidCode);
                     setTimeout(() => setWaiterToast(null), 3500);
                   }
                 }}
                 className="rounded-md bg-[#1E1916] px-4 py-2 text-sm font-bold text-[#FAF7F2]"
               >
-                Join Table
+                {t.customer.joinTableBtn}
               </button>
             </div>
           </section>
@@ -604,7 +615,7 @@ export function CustomerTablePortal({
                   }`}
                 >
                   <ShoppingBag className="h-4 w-4" />
-                  Menu
+                  {t.customer.menuTab}
                 </button>
                 <button
                   type="button"
@@ -616,7 +627,7 @@ export function CustomerTablePortal({
                   }`}
                 >
                   <Receipt className="h-4 w-4" />
-                  Orders & Bill
+                  {t.customer.ordersBillTab}
                   {orderedSubtotalBdt > 0 && (
                     <span className="font-mono-tabular text-xs opacity-80">
                       ({formatMoney(billBreakdown.totalBdt, state.settings.currency)})
@@ -639,7 +650,9 @@ export function CustomerTablePortal({
                     title={`Session code: ${activeSession.sessionToken}`}
                   >
                     {shareCopied ? <Copy className="h-3.5 w-3.5 text-[#2D6A4F]" /> : <Share2 className="h-3.5 w-3.5" />}
-                    <span>{shareCopied ? "Copied!" : `Share (${activeSession.sessionToken})`}</span>
+                    <span>
+                      {shareCopied ? t.customer.copiedLink : `${t.customer.shareLink} (${activeSession.sessionToken})`}
+                    </span>
                   </button>
                 )}
                 <button
@@ -648,7 +661,7 @@ export function CustomerTablePortal({
                   className="inline-flex items-center gap-1.5 rounded border border-[#B47B2B] bg-[#FEF3C7] px-3 py-1.5 text-xs font-bold text-[#78350F] hover:bg-[#FDE68A]"
                 >
                   <BellRing className="h-3.5 w-3.5" />
-                  Call Waiter
+                  {t.customer.callWaiter}
                   {activeCalls.length > 0 && (
                     <span className="font-mono-tabular">({activeCalls.length})</span>
                   )}
@@ -789,7 +802,7 @@ export function CustomerTablePortal({
                             onChange={(e) => setHoldSecondaryCourses(e.target.checked)}
                             className="accent-[#B47B2B]"
                           />
-                          <span>Hold Mains/Desserts (Fire Later)</span>
+                          <span>{t.customer.holdMainsLabel}</span>
                         </label>
                       </div>
                       <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">

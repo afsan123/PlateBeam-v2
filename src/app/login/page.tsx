@@ -5,14 +5,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Delete, KeyRound, ShieldAlert } from "lucide-react";
 import { TopRail } from "@/components/TopRail";
+import { useLocale } from "@/lib/i18n/locale-context";
 
 function PinPadForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useLocale();
   const nextPath = searchParams.get("next") || "/staff";
   const initialError =
     searchParams.get("error") === "forbidden"
-      ? "Your current role does not have access to that surface. Enter an authorized PIN."
+      ? t.login.forbiddenError
       : null;
 
   const [pin, setPin] = useState("");
@@ -37,14 +39,14 @@ function PinPadForm() {
       });
       const data = (await res.json()) as { error?: string; redirectTo?: string };
       if (!res.ok) {
-        setError(data.error || "Authentication failed.");
+        setError(data.error || t.login.authFailed);
         setPin("");
         setSubmitting(false);
         return;
       }
       window.location.assign(data.redirectTo || nextPath);
     } catch {
-      setError("Network error while verifying PIN.");
+      setError(t.login.networkError);
       setSubmitting(false);
     }
   };
@@ -57,9 +59,10 @@ function PinPadForm() {
             <KeyRound className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-stone-900">Staff PIN Sign-In</h1>
+            <h1 className="text-xl font-bold text-stone-900">{t.login.title}</h1>
             <p className="text-xs text-stone-500">
-              Destination: <span className="font-mono font-semibold text-stone-700">{nextPath}</span>
+              {t.login.destination}:{" "}
+              <span className="font-mono font-semibold text-stone-700">{nextPath}</span>
             </p>
           </div>
         </div>
@@ -100,7 +103,7 @@ function PinPadForm() {
               }}
               className="min-h-12 rounded-2xl border border-stone-200 bg-stone-50 text-xs font-semibold text-stone-600 hover:bg-stone-100"
             >
-              Clear
+              {t.login.clear}
             </button>
             <button
               type="button"
@@ -124,27 +127,27 @@ function PinPadForm() {
             disabled={pin.length < 4 || submitting}
             className="min-h-12 w-full rounded-2xl bg-stone-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:opacity-40"
           >
-            {submitting ? "Verifying..." : "Unlock Surface"}
+            {submitting ? t.login.verifying : t.login.unlockSurface}
           </button>
         </form>
 
         <div className="mt-5 rounded-2xl border border-stone-200 bg-stone-50 p-3 text-xs text-stone-600">
-          <div className="font-semibold text-stone-800">Demo Shift PINs</div>
+          <div className="font-semibold text-stone-800">{t.login.demoPinsTitle}</div>
           <div className="mt-1 grid grid-cols-2 gap-1 font-mono text-[11px]">
-            <span>Waiter: 1111</span>
-            <span>Host: 2222</span>
-            <span>Runner: 3333</span>
-            <span>Cook: 4444</span>
-            <span>Expo: 5555</span>
-            <span>Cashier: 6666</span>
-            <span>Owner: 9999</span>
-            <span>Auditor: 8888</span>
+            <span>{t.common.roles.waiter}: 1111</span>
+            <span>{t.common.roles.host}: 2222</span>
+            <span>{t.common.roles.runner}: 3333</span>
+            <span>{t.common.roles.cook}: 4444</span>
+            <span>{t.common.roles.expo}: 5555</span>
+            <span>{t.common.roles.cashier}: 6666</span>
+            <span>{t.common.roles.owner}: 9999</span>
+            <span>{t.common.roles.auditor}: 8888</span>
           </div>
         </div>
 
         <div className="mt-4 text-center">
           <Link href="/" className="text-xs font-semibold text-stone-500 hover:text-stone-900">
-            Return to Floor QR Directory
+            {t.login.returnDirectory}
           </Link>
         </div>
       </div>

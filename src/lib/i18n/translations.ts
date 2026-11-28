@@ -1,0 +1,751 @@
+export type Locale = "en" | "bn";
+
+export interface TranslationDict {
+  common: {
+    qrTables: string;
+    fohStaff: string;
+    kitchenKds: string;
+    admin: string;
+    currency: string;
+    lock: string;
+    localSync: string;
+    syncConflict: string;
+    offlineQueued: string;
+    syncing: string;
+    postgresLive: string;
+    table: string;
+    guests: string;
+    available: string;
+    roles: {
+      host: string;
+      waiter: string;
+      runner: string;
+      busser: string;
+      cashier: string;
+      cook: string;
+      bartender: string;
+      expo: string;
+      manager: string;
+      owner: string;
+      auditor: string;
+    };
+    statuses: {
+      available: string;
+      seated: string;
+      ordering: string;
+      in_kitchen: string;
+      served: string;
+      payment_requested: string;
+      paid: string;
+      dirty: string;
+      bussing: string;
+      cleaning: string;
+      ordered: string;
+      preparing: string;
+      ready: string;
+      voided: string;
+      held: string;
+      fired: string;
+    };
+  };
+  home: {
+    title: string;
+    subtitle: string;
+    restaurantLabel: string;
+    openStaffBtn: string;
+    chairs: string;
+    seated: string;
+    scanOpen: string;
+  };
+  login: {
+    title: string;
+    destination: string;
+    forbiddenError: string;
+    authFailed: string;
+    networkError: string;
+    clear: string;
+    verifying: string;
+    unlockSurface: string;
+    demoPinsTitle: string;
+    returnDirectory: string;
+  };
+  staff: {
+    consoleTitle: string;
+    signedInAs: string;
+    roleLensLabel: string;
+    allFoh: string;
+    roleSummaries: {
+      all: string;
+      host: string;
+      waiter: string;
+      runner: string;
+      busser: string;
+      cashier: string;
+    };
+    filters: {
+      all: string;
+      active: string;
+      billing: string;
+      turnover: string;
+    };
+    urgentCalls: string;
+    acknowledge: string;
+    resolve: string;
+    sessionCode: string;
+    mergedInto: string;
+    unmerge: string;
+    qrPortal: string;
+    estTotal: string;
+    remainingBal: string;
+    noActiveOrders: string;
+    moreActions: string;
+    actions: {
+      seatGuests: string;
+      fireCourse: string;
+      startPrep: string;
+      markReady: string;
+      markServed: string;
+      confirmPaid: string;
+      confirmed: string;
+      markDirty: string;
+      startBussing: string;
+      sanitize: string;
+      markCleanReady: string;
+      handover: string;
+      walkout: string;
+      voidItem: string;
+      moveTable: string;
+      mergeTable: string;
+      collectCash: string;
+      collectPos: string;
+      partialPlaceholder: string;
+    };
+    runnerQueueTitle: string;
+    runnerEmpty: string;
+    busserQueueTitle: string;
+    busserEmpty: string;
+    cashierQueueTitle: string;
+    cashierEmpty: string;
+    cashDrawerTitle: string;
+    openingFloat: string;
+    openDrawerBtn: string;
+    cashierLabel: string;
+    blindCloseHint: string;
+    pettyCashTitle: string;
+    amountPlaceholder: string;
+    cashDrop: string;
+    paidOut: string;
+    blindCloseTitle: string;
+    countedCashPlaceholder: string;
+    closeDrawerBtn: string;
+    notificationsTitle: string;
+    markAllRead: string;
+    noNotifications: string;
+    managerPinTitle: string;
+    managerPinHint: string;
+    managerPinPlaceholder: string;
+  };
+  customer: {
+    tableLocked: string;
+    joinSessionTitle: string;
+    joinSessionDesc: string;
+    enterCodePlaceholder: string;
+    joinTableBtn: string;
+    invalidCode: string;
+    shareLink: string;
+    copiedLink: string;
+    serviceSteps: {
+      seated: string;
+      ordered: string;
+      preparing: string;
+      served: string;
+      settled: string;
+    };
+    menuTab: string;
+    ordersBillTab: string;
+    allCategories: string;
+    soldOut86: string;
+    addToCart: string;
+    groupCartTitle: string;
+    seatLabel: string;
+    guestNamePlaceholder: string;
+    holdMainsLabel: string;
+    holdMainsHint: string;
+    placeOrder: string;
+    callWaiter: string;
+    waiterCalled: string;
+    viewBill: string;
+    splitModeLabel: string;
+    splitModes: {
+      full: string;
+      equal: string;
+      by_item: string;
+    };
+    payMethodLabel: string;
+    requestBillBtn: string;
+    billConfirmed: string;
+    cancelItem: string;
+    subtotal: string;
+    vat: string;
+    serviceCharge: string;
+    total: string;
+    paidSoFar: string;
+    remainingDue: string;
+  };
+  kitchen: {
+    title: string;
+    subtitle: string;
+    stationAll: string;
+    stationGrill: string;
+    stationFry: string;
+    stationBar: string;
+    heldCoursesTitle: string;
+    fireCourseBtn: string;
+    allDayBatchTitle: string;
+    recallBtn: string;
+    recallDialogTitle: string;
+    recallOrderBtn: string;
+    closeBtn: string;
+    emptyQueue: string;
+    bumpItem: string;
+    undoBump: string;
+    refire: string;
+    mark86: string;
+    unmark86: string;
+    startPrep: string;
+    markReady: string;
+  };
+  admin: {
+    title: string;
+    tabs: {
+      overview: string;
+      menu: string;
+      analytics: string;
+      staff: string;
+      settings: string;
+    };
+    addDishTitle: string;
+    dishName: string;
+    category: string;
+    priceBdt: string;
+    costBdt: string;
+    prepMin: string;
+    station: string;
+    addDishBtn: string;
+    deleteBtn: string;
+    ingredientsTitle: string;
+    restockPlus10: string;
+    bomTitle: string;
+    daypartsTitle: string;
+    menuEngineeringTitle: string;
+    staffPinsTitle: string;
+    settingsTitle: string;
+    snfEnabled: string;
+    snfFloorLimit: string;
+    saveSettings: string;
+    zReportBtn: string;
+    auditLogTitle: string;
+  };
+}
+
+export const TRANSLATIONS: Record<Locale, TranslationDict> = {
+  en: {
+    common: {
+      qrTables: "QR Tables",
+      fohStaff: "FOH Staff",
+      kitchenKds: "Kitchen KDS",
+      admin: "Admin",
+      currency: "Currency",
+      lock: "Lock",
+      localSync: "LOCAL SYNC",
+      syncConflict: "SYNC CONFLICT",
+      offlineQueued: "OFFLINE",
+      syncing: "SYNCING...",
+      postgresLive: "POSTGRES LIVE",
+      table: "Table",
+      guests: "Guests",
+      available: "Available",
+      roles: {
+        host: "Host",
+        waiter: "Waiter",
+        runner: "Runner",
+        busser: "Busser",
+        cashier: "Cashier",
+        cook: "Cook",
+        bartender: "Bartender",
+        expo: "Expo",
+        manager: "Manager",
+        owner: "Owner",
+        auditor: "Auditor",
+      },
+      statuses: {
+        available: "Available",
+        seated: "Seated",
+        ordering: "Ordering",
+        in_kitchen: "In Kitchen",
+        served: "Served",
+        payment_requested: "Bill Requested",
+        paid: "Paid",
+        dirty: "Dirty",
+        bussing: "Bussing",
+        cleaning: "Cleaning",
+        ordered: "Ordered",
+        preparing: "Preparing",
+        ready: "Ready",
+        voided: "Voided",
+        held: "Held",
+        fired: "Fired",
+      },
+    },
+    home: {
+      title: "Table QR Directory & Floor Entry",
+      subtitle:
+        "Each physical table carries a unique QR code that locks the table automatically on scan. Open any table portal on mobile or launch the Staff Console in a second tab to watch live sync.",
+      restaurantLabel: "Restaurant",
+      openStaffBtn: "Open FOH Staff Console",
+      chairs: "chairs",
+      seated: "seated",
+      scanOpen: "Scan / Open",
+    },
+    login: {
+      title: "Staff PIN Sign-In",
+      destination: "Destination",
+      forbiddenError:
+        "Your current role does not have access to that surface. Enter an authorized PIN.",
+      authFailed: "Authentication failed.",
+      networkError: "Network error while verifying PIN.",
+      clear: "Clear",
+      verifying: "Verifying...",
+      unlockSurface: "Unlock Surface",
+      demoPinsTitle: "Demo Shift PINs",
+      returnDirectory: "Return to Floor QR Directory",
+    },
+    staff: {
+      consoleTitle: "FOH Role Console",
+      signedInAs: "Signed in as",
+      roleLensLabel: "Workspace View",
+      allFoh: "All FOH",
+      roleSummaries: {
+        all: "Full floor oversight, dispatch, billing, turnover & cash drawer.",
+        host: "Seating, floor capacity, table merge/unmerge, transfers & session codes.",
+        waiter: "Urgent guest calls, course firing, active orders, 86'd alerts & handovers.",
+        runner: "Ready & preparing food/drink tickets to run to tables immediately.",
+        busser: "Dirty, bussing & sanitizing tables for fast seat turnover.",
+        cashier: "Bill requests, Cash/POS/Digital settlement, cash drawer & Z-Report.",
+      },
+      filters: {
+        all: "All Tables",
+        active: "Occupied",
+        billing: "Billing",
+        turnover: "Turnover",
+      },
+      urgentCalls: "Urgent Guest Calls",
+      acknowledge: "Acknowledge",
+      resolve: "Resolve",
+      sessionCode: "Join Code",
+      mergedInto: "Merged → T",
+      unmerge: "Unmerge",
+      qrPortal: "Open QR Portal",
+      estTotal: "Est. Total",
+      remainingBal: "Remaining Due",
+      noActiveOrders: "No active kitchen tickets on this table.",
+      moreActions: "Floor & Override Tools",
+      actions: {
+        seatGuests: "Open / Seat Table",
+        fireCourse: "Fire Course",
+        startPrep: "Start Prep",
+        markReady: "Mark Ready",
+        markServed: "Mark Served",
+        confirmPaid: "Confirm Paid",
+        confirmed: "CONFIRMED",
+        markDirty: "Guests Departed (Dirty)",
+        startBussing: "Start Bussing",
+        sanitize: "Sanitize Table",
+        markCleanReady: "Mark Clean & Available",
+        handover: "Handover",
+        walkout: "Walkout",
+        voidItem: "Void",
+        moveTable: "Move",
+        mergeTable: "Merge",
+        collectCash: "+Cash",
+        collectPos: "+POS",
+        partialPlaceholder: "Amount",
+      },
+      runnerQueueTitle: "Food & Drink Runner Pass",
+      runnerEmpty: "No ready or preparing tickets waiting at the pass.",
+      busserQueueTitle: "Table Turnover & Cleaning Queue",
+      busserEmpty: "All tables are clean and ready for seating.",
+      cashierQueueTitle: "Pending Bills & Settlements",
+      cashierEmpty: "No open bills or payment requests right now.",
+      cashDrawerTitle: "Cashier Drawer Session",
+      openingFloat: "Opening Float",
+      openDrawerBtn: "Open Shift Cash Drawer",
+      cashierLabel: "Cashier",
+      blindCloseHint: "Expected cash hidden until Blind Close.",
+      pettyCashTitle: "Petty Cash / Safe Drop",
+      amountPlaceholder: "Amount",
+      cashDrop: "Safe Drop",
+      paidOut: "Paid Out",
+      blindCloseTitle: "Blind Close Drawer",
+      countedCashPlaceholder: "Counted cash",
+      closeDrawerBtn: "Submit Blind Close",
+      notificationsTitle: "Live Floor Alerts",
+      markAllRead: "Mark all read",
+      noNotifications: "No floor alerts yet.",
+      managerPinTitle: "Manager Override PIN",
+      managerPinHint: "Required for post-send voids & walkouts (Demo Owner: 9999).",
+      managerPinPlaceholder: "Enter Manager PIN",
+    },
+    customer: {
+      tableLocked: "Table-Locked Session",
+      joinSessionTitle: "Join Table Group Order",
+      joinSessionDesc:
+        "This table already has an active dining session. Enter the 6-character Join Code from your tablemate or waiter.",
+      enterCodePlaceholder: "6-char Join Code",
+      joinTableBtn: "Join Table",
+      invalidCode: "Invalid Join Code. Ask your waiter or tablemate.",
+      shareLink: "Share Table Link",
+      copiedLink: "Link Copied!",
+      serviceSteps: {
+        seated: "Seated",
+        ordered: "Ordered",
+        preparing: "Preparing",
+        served: "Served",
+        settled: "Settled",
+      },
+      menuTab: "Menu",
+      ordersBillTab: "Orders & Bill",
+      allCategories: "All",
+      soldOut86: "Sold Out (86)",
+      addToCart: "Add",
+      groupCartTitle: "Shared Table Cart",
+      seatLabel: "Seat",
+      guestNamePlaceholder: "Your name",
+      holdMainsLabel: "Hold Mains / Desserts (Fire Later)",
+      holdMainsHint: "Starters fire now; kitchen holds mains until you or your waiter fire them.",
+      placeOrder: "Place Order",
+      callWaiter: "Call Waiter",
+      waiterCalled: "Waiter Notified",
+      viewBill: "Orders & Bill",
+      splitModeLabel: "Split Mode",
+      splitModes: {
+        full: "Full Bill",
+        equal: "Split Equal",
+        by_item: "By Item",
+      },
+      payMethodLabel: "Payment Method",
+      requestBillBtn: "Request Bill",
+      billConfirmed: "Payment Confirmed",
+      cancelItem: "Cancel",
+      subtotal: "Subtotal",
+      vat: "VAT",
+      serviceCharge: "Service Charge",
+      total: "Total",
+      paidSoFar: "Paid So Far",
+      remainingDue: "Remaining Due",
+    },
+    kitchen: {
+      title: "BOH Kitchen Display & Bar",
+      subtitle: "Live station tickets, held course pacing, all-day batch counts & 86 sync.",
+      stationAll: "All Stations",
+      stationGrill: "Grill / Mains",
+      stationFry: "Fry / Tandoor",
+      stationBar: "Bar / Drinks",
+      heldCoursesTitle: "Held Courses (Do Not Fire Yet)",
+      fireCourseBtn: "Fire Course",
+      allDayBatchTitle: "All-Day Batch Counts",
+      recallBtn: "Recall History",
+      recallDialogTitle: "Recently Bumped Tickets",
+      recallOrderBtn: "Recall to KDS",
+      closeBtn: "Close",
+      emptyQueue: "No active tickets for this station.",
+      bumpItem: "Bump",
+      undoBump: "Undo",
+      refire: "Refire",
+      mark86: "86 Item",
+      unmark86: "Restore",
+      startPrep: "Start Prep",
+      markReady: "Mark Ready",
+    },
+    admin: {
+      title: "Operator & Audit Console",
+      tabs: {
+        overview: "Overview & Z-Reports",
+        menu: "Menu, BOM & 86",
+        analytics: "Dayparts & Matrix",
+        staff: "Staff & PINs",
+        settings: "Settings & Audit",
+      },
+      addDishTitle: "Add Menu Item",
+      dishName: "Dish Name",
+      category: "Category",
+      priceBdt: "Price (BDT)",
+      costBdt: "Cost (BDT)",
+      prepMin: "Prep (min)",
+      station: "Station",
+      addDishBtn: "Add Dish",
+      deleteBtn: "Delete",
+      ingredientsTitle: "Pantry Inventory & Auto-86",
+      restockPlus10: "+10 Restock",
+      bomTitle: "Recipe BOM Links",
+      daypartsTitle: "Daypart Schedules",
+      menuEngineeringTitle: "Menu Engineering Matrix",
+      staffPinsTitle: "Staff Roster & Shift PINs",
+      settingsTitle: "Tax, Service Charge & Offline SnF",
+      snfEnabled: "Store-and-Forward Offline Queue",
+      snfFloorLimit: "Max Offline POS Floor Limit (BDT)",
+      saveSettings: "Save Settings",
+      zReportBtn: "Generate Z-Report",
+      auditLogTitle: "Immutable Audit Trail",
+    },
+  },
+  bn: {
+    common: {
+      qrTables: "কিউআর টেবিল",
+      fohStaff: "স্টাফ কনসোল",
+      kitchenKds: "কিচেন কেডিএস",
+      admin: "অ্যাডমিন",
+      currency: "মুদ্রা",
+      lock: "লক",
+      localSync: "লোকাল সিঙ্ক",
+      syncConflict: "সিঙ্ক সমস্যা",
+      offlineQueued: "অফলাইন",
+      syncing: "সিঙ্ক হচ্ছে...",
+      postgresLive: "লাইভ সিঙ্ক",
+      table: "টেবিল",
+      guests: "অতিথি",
+      available: "খালি",
+      roles: {
+        host: "হোস্ট",
+        waiter: "ওয়েটার",
+        runner: "রানার",
+        busser: "বাসার",
+        cashier: "ক্যাশিয়ার",
+        cook: "কুক",
+        bartender: "বারটেন্ডার",
+        expo: "এক্সপো",
+        manager: "ম্যানেজার",
+        owner: "মালিক",
+        auditor: "অডিটর",
+      },
+      statuses: {
+        available: "খালি",
+        seated: "অতিথি বসেছে",
+        ordering: "অর্ডার চলছে",
+        in_kitchen: "রান্না হচ্ছে",
+        served: "পরিবেশিত",
+        payment_requested: "বিল চাওয়া হয়েছে",
+        paid: "বিল পরিশোধিত",
+        dirty: "অপরিষ্কার",
+        bussing: "বাসন তোলা হচ্ছে",
+        cleaning: "পরিষ্কার হচ্ছে",
+        ordered: "অর্ডার এসেছে",
+        preparing: "প্রস্তুত হচ্ছে",
+        ready: "তৈরি",
+        voided: "বাতিল",
+        held: "হোল্ড",
+        fired: "ফায়ার্ড",
+      },
+    },
+    home: {
+      title: "টেবিল কিউআর ডিরেক্টরি ও ফ্লোর এন্ট্রি",
+      subtitle:
+        "প্রতিটি টেবিলে একটি আলাদা কিউআর কোড রয়েছে যা স্ক্যান করলেই টেবিলটি লক হয়ে যায়। মোবাইলে টেবিল পোর্টাল খুলুন অথবা স্টাফ কনসোলে লাইভ সিঙ্ক দেখুন।",
+      restaurantLabel: "রেস্টুরেন্ট",
+      openStaffBtn: "স্টাফ কনসোল খুলুন",
+      chairs: "আসন",
+      seated: "বসেছে",
+      scanOpen: "স্ক্যান / খুলুন",
+    },
+    login: {
+      title: "স্টাফ পিন সাইন-ইন",
+      destination: "গন্তব্য",
+      forbiddenError: "আপনার বর্তমান রোলের এই পাতায় প্রবেশের অনুমতি নেই। সঠিক পিন দিন।",
+      authFailed: "পিন যাচাই ব্যর্থ হয়েছে।",
+      networkError: "পিন যাচাইয়ের সময় নেটওয়ার্ক ত্রুটি হয়েছে।",
+      clear: "মুছুন",
+      verifying: "যাচাই হচ্ছে...",
+      unlockSurface: "আনলক করুন",
+      demoPinsTitle: "ডেমো শিফট পিন",
+      returnDirectory: "কিউআর ডিরেক্টরিতে ফিরে যান",
+    },
+    staff: {
+      consoleTitle: "এফওএইচ রোল কনসোল",
+      signedInAs: "সাইন ইন",
+      roleLensLabel: "রোল ভিউ",
+      allFoh: "সকল স্টাফ",
+      roleSummaries: {
+        all: "সম্পূর্ণ ফ্লোর তদারকি, অর্ডার, বিল, টেবিল পরিষ্কার ও ক্যাশ ড্রয়ার।",
+        host: "অতিথি বসানো, টেবিল মার্জ/আনমার্জ, টেবিল স্থানান্তর ও জয়েন কোড।",
+        waiter: "জরুরি কল, হোল্ড কোর্স ফায়ার, চলমান অর্ডার, ৮৬ অ্যালার্ট ও হ্যান্ডওভার।",
+        runner: "কিচেন থেকে তৈরি খাবার ও পানীয় দ্রুত টেবিলে পৌঁছে দেওয়া।",
+        busser: "অপরিষ্কার টেবিল দ্রুত পরিষ্কার করে নতুন অতিথির জন্য প্রস্তুত করা।",
+        cashier: "বিল গ্রহণ, ক্যাশ/পিওএস/ডিজিটাল পেমেন্ট, ক্যাশ ড্রয়ার ও জেড-রিপোর্ট।",
+      },
+      filters: {
+        all: "সব টেবিল",
+        active: "চালু টেবিল",
+        billing: "বিলিং",
+        turnover: "পরিষ্কার",
+      },
+      urgentCalls: "অতিথির জরুরি কল",
+      acknowledge: "দেখেছি",
+      resolve: "সমাধান",
+      sessionCode: "জয়েন কোড",
+      mergedInto: "যুক্ত → টেবিল",
+      unmerge: "আলাদা করুন",
+      qrPortal: "কিউআর পোর্টাল",
+      estTotal: "মোট বিল",
+      remainingBal: "বাকি বিল",
+      noActiveOrders: "এই টেবিলে কোনো সক্রিয় কিচেন অর্ডার নেই।",
+      moreActions: "অতিরিক্ত ফ্লোর টুলস",
+      actions: {
+        seatGuests: "অতিথি বসান",
+        fireCourse: "কোর্স ফায়ার করুন",
+        startPrep: "প্রস্তুতি শুরু",
+        markReady: "তৈরি হয়েছে",
+        markServed: "পরিবেশন সম্পন্ন",
+        confirmPaid: "পেমেন্ট নিশ্চিত",
+        confirmed: "নিশ্চিত",
+        markDirty: "অতিথি চলে গেছেন (অপরিষ্কার)",
+        startBussing: "বাসন তোলা শুরু",
+        sanitize: "জীবাণুমুক্ত করুন",
+        markCleanReady: "পরিষ্কার ও খালি করুন",
+        handover: "হ্যান্ডওভার",
+        walkout: "ওয়াকআউট",
+        voidItem: "বাতিল",
+        moveTable: "সরান",
+        mergeTable: "মার্জ",
+        collectCash: "+ক্যাশ",
+        collectPos: "+পিওএস",
+        partialPlaceholder: "পরিমাণ",
+      },
+      runnerQueueTitle: "রানার পাস (তৈরি ও প্রস্তুত হচ্ছে)",
+      runnerEmpty: "পাসে কোনো তৈরি বা চলমান অর্ডার নেই।",
+      busserQueueTitle: "টেবিল পরিষ্কার ও টার্নওভার কিউ",
+      busserEmpty: "সব টেবিল পরিষ্কার এবং নতুন অতিথির জন্য প্রস্তুত।",
+      cashierQueueTitle: "বিল ও পেমেন্ট নিষ্পত্তি",
+      cashierEmpty: "এই মুহূর্তে কোনো বকেয়া বিল বা পেমেন্ট অনুরোধ নেই।",
+      cashDrawerTitle: "ক্যাশিয়ার ড্রয়ার সেশন",
+      openingFloat: "ওপেনিং ফ্লোট",
+      openDrawerBtn: "শিফট ক্যাশ ড্রয়ার খুলুন",
+      cashierLabel: "ক্যাশিয়ার",
+      blindCloseHint: "ব্লাইন্ড ক্লোজ না করা পর্যন্ত প্রত্যাশিত ক্যাশ গোপন থাকবে।",
+      pettyCashTitle: "পেটি ক্যাশ / সেফ ড্রপ",
+      amountPlaceholder: "টাকা",
+      cashDrop: "সেফ ড্রপ",
+      paidOut: "খরচ (পেইড আউট)",
+      blindCloseTitle: "ব্লাইন্ড ক্লোজ ড্রয়ার",
+      countedCashPlaceholder: "গণনাকৃত ক্যাশ",
+      closeDrawerBtn: "ব্লাইন্ড ক্লোজ জমা দিন",
+      notificationsTitle: "লাইভ ফ্লোর অ্যালার্ট",
+      markAllRead: "সব পঠিত",
+      noNotifications: "কোনো নতুন অ্যালার্ট নেই।",
+      managerPinTitle: "ম্যানেজার ওভাররাইড পিন",
+      managerPinHint: "আইটেম বাতিল ও ওয়াকআউটের জন্য প্রয়োজন (ডেমো মালিক: 9999)।",
+      managerPinPlaceholder: "ম্যানেজার পিন দিন",
+    },
+    customer: {
+      tableLocked: "টেবিল-লকড সেশন",
+      joinSessionTitle: "টেবিল গ্রুপ অর্ডারে যোগ দিন",
+      joinSessionDesc:
+        "এই টেবিলে ইতিমধ্যে একটি সেশন চালু আছে। আপনার বন্ধু বা ওয়েটারের কাছ থেকে ৬-অক্ষরের জয়েন কোডটি দিন।",
+      enterCodePlaceholder: "৬-অক্ষরের জয়েন কোড",
+      joinTableBtn: "যোগ দিন",
+      invalidCode: "ভুল জয়েন কোড। ওয়েটার বা বন্ধুর কাছে কোডটি জেনে নিন।",
+      shareLink: "টেবিল লিংক শেয়ার",
+      copiedLink: "লিংক কপি হয়েছে!",
+      serviceSteps: {
+        seated: "বসেছেন",
+        ordered: "অর্ডার",
+        preparing: "রান্না হচ্ছে",
+        served: "পরিবেশিত",
+        settled: "পরিশোধিত",
+      },
+      menuTab: "মেনু",
+      ordersBillTab: "অর্ডার ও বিল",
+      allCategories: "সব",
+      soldOut86: "স্টক শেষ",
+      addToCart: "যোগ করুন",
+      groupCartTitle: "শেয়ার্ড টেবিল কার্ট",
+      seatLabel: "আসন",
+      guestNamePlaceholder: "আপনার নাম",
+      holdMainsLabel: "মেইন/ডেজার্ট হোল্ড রাখুন (পরে ফায়ার)",
+      holdMainsHint: "স্টার্টার আগে আসবে; আপনি বা ওয়েটার বললে মেইন ডিশ রান্না হবে।",
+      placeOrder: "অর্ডার দিন",
+      callWaiter: "ওয়েটার ডাকুন",
+      waiterCalled: "ওয়েটারকে জানানো হয়েছে",
+      viewBill: "অর্ডার ও বিল",
+      splitModeLabel: "বিল ভাগ করুন",
+      splitModes: {
+        full: "সম্পূর্ণ বিল",
+        equal: "সমান ভাগ",
+        by_item: "আইটেম অনুযায়ী",
+      },
+      payMethodLabel: "পেমেন্ট মাধ্যম",
+      requestBillBtn: "বিল চান",
+      billConfirmed: "পেমেন্ট নিশ্চিত হয়েছে",
+      cancelItem: "বাতিল",
+      subtotal: "সাবটোটাল",
+      vat: "ভ্যাট",
+      serviceCharge: "সার্ভিস চার্জ",
+      total: "সর্বমোট",
+      paidSoFar: "পরিশোধিত",
+      remainingDue: "বাকি আছে",
+    },
+    kitchen: {
+      title: "কিচেন ডিসপ্লে ও বার (KDS)",
+      subtitle: "লাইভ স্টেশন টিকিট, হোল্ড কোর্স, অল-ডে ব্যাচ সংখ্যা ও ৮৬ স্টক সিঙ্ক।",
+      stationAll: "সব স্টেশন",
+      stationGrill: "গ্রিল / মেইন",
+      stationFry: "ফ্রাই / তন্দুর",
+      stationBar: "বার / পানীয়",
+      heldCoursesTitle: "হোল্ড কোর্স (এখনই রান্না নয়)",
+      fireCourseBtn: "কোর্স ফায়ার",
+      allDayBatchTitle: "অল-ডে ব্যাচ সংখ্যা",
+      recallBtn: "রিকল হিস্ট্রি",
+      recallDialogTitle: "সম্প্রতি সম্পন্ন টিকিট",
+      recallOrderBtn: "কেডিএসে ফিরিয়ে আনুন",
+      closeBtn: "বন্ধ করুন",
+      emptyQueue: "এই স্টেশনে কোনো সক্রিয় টিকিট নেই।",
+      bumpItem: "বাম্প",
+      undoBump: "আন্ডু",
+      refire: "রিফায়ার",
+      mark86: "৮৬ (শেষ)",
+      unmark86: "পুনরায় চালু",
+      startPrep: "প্রস্তুতি শুরু",
+      markReady: "তৈরি হয়েছে",
+    },
+    admin: {
+      title: "অপারেটর ও অডিট কনসোল",
+      tabs: {
+        overview: "ওভারভিউ ও জেড-রিপোর্ট",
+        menu: "মেনু, বিওএম ও ৮৬",
+        analytics: "ডে-পার্ট ও ম্যাট্রিক্স",
+        staff: "স্টাফ ও পিন",
+        settings: "সেটিংস ও অডিট",
+      },
+      addDishTitle: "নতুন মেনু আইটেম যোগ করুন",
+      dishName: "খাবারের নাম",
+      category: "ক্যাটাগরি",
+      priceBdt: "মূল্য (টাকা)",
+      costBdt: "খরচ (টাকা)",
+      prepMin: "সময় (মিনিট)",
+      station: "স্টেশন",
+      addDishBtn: "আইটেম যোগ করুন",
+      deleteBtn: "মুছুন",
+      ingredientsTitle: "উপকরণ ও অটো-৮৬",
+      restockPlus10: "+১০ রিস্টক",
+      bomTitle: "রেসিপি বিওএম লিংক",
+      daypartsTitle: "ডে-পার্ট সময়সূচী",
+      menuEngineeringTitle: "মেনু ইঞ্জিনিয়ারিং ম্যাট্রিক্স",
+      staffPinsTitle: "স্টাফ তালিকা ও শিফট পিন",
+      settingsTitle: "ভ্যাট, সার্ভিস চার্জ ও অফলাইন SnF",
+      snfEnabled: "অফলাইন স্টোর-অ্যান্ড-ফরোয়ার্ড কিউ",
+      snfFloorLimit: "সর্বোচ্চ অফলাইন পিওএস সীমা (টাকা)",
+      saveSettings: "সেটিংস সংরক্ষণ",
+      zReportBtn: "জেড-রিপোর্ট তৈরি করুন",
+      auditLogTitle: "অপরিবর্তনীয় অডিট লগ",
+    },
+  },
+};

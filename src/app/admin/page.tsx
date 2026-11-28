@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { TopRail } from "@/components/TopRail";
+import { useLocale } from "@/lib/i18n/locale-context";
 import { formatMoney } from "@/lib/seed-data";
 import { usePlateBeamStore } from "@/lib/store";
 import { KitchenStation, MenuItem, StaffRole, StaffUser } from "@/lib/types";
@@ -42,6 +43,7 @@ export default function AdminDashboardPage() {
     upsertStaffUser,
     generateZReport,
   } = usePlateBeamStore();
+  const { t } = useLocale();
 
   const [pinInput, setPinInput] = useState("");
   const [authUser, setAuthUser] = useState<StaffUser | null>(null);
@@ -290,10 +292,10 @@ export default function AdminDashboardPage() {
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-6 w-6 text-[#B47B2B]" />
                   <h1 className="text-2xl font-bold tracking-tight">
-                    Operator & Governance Console
+                    {t.admin.title}
                   </h1>
                   <span className="rounded bg-[#1E1916] px-2 py-0.5 text-xs font-bold uppercase text-[#B47B2B]">
-                    {authUser.name} · {authUser.role}
+                    {authUser.name} · {t.common.roles[authUser.role]}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-[#5C5046]">
