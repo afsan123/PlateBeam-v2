@@ -123,8 +123,11 @@ export interface MenuItem {
   description: string;
   category: "Starters" | "Mains" | "Grills" | "Beverages" | "Desserts";
   priceBdt: number;
+  promoPriceBdt?: number | null;
   prepMinutes: number;
   available: boolean;
+  isVeg?: boolean;
+  spiceLevel?: "mild" | "medium" | "hot";
   station: KitchenStation;
   course: CourseTag;
   allergenTags: string[];
@@ -345,6 +348,17 @@ export interface AuditLogEntry {
   occurredAt: string;
 }
 
+export interface GuestReview {
+  id: string;
+  tableNumber: number;
+  sessionId?: string | null;
+  rating: number;
+  comment?: string | null;
+  routedTo: "google_reviews" | "manager_recovery";
+  resolved: boolean;
+  createdAt: string;
+}
+
 export interface RestaurantSettings {
   name: string;
   currency: CurrencyCode;
@@ -357,6 +371,9 @@ export interface RestaurantSettings {
   allowManualKeyIn?: boolean;
   staffingMode?: StaffingMode;
   supplierBin?: string;
+  wifiSsid?: string;
+  wifiPassword?: string;
+  googleReviewUrl?: string;
 }
 
 export interface PlateBeamState {
@@ -378,4 +395,5 @@ export interface PlateBeamState {
   cashMovements: CashMovement[];
   zReports: ZReport[];
   auditLogs: AuditLogEntry[];
+  guestReviews: GuestReview[];
 }

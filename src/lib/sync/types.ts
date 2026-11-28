@@ -23,7 +23,8 @@ export interface SyncPacket {
     | "cash_drawer_sessions"
     | "cash_movements"
     | "z_reports"
-    | "audit_logs";
+    | "audit_logs"
+    | "guest_reviews";
   entityId: string;
   operation: "upsert" | "insert" | "update" | "delete";
   conflictTarget?: string;

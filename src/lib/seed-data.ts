@@ -25,6 +25,8 @@ export const DEFAULT_SETTINGS: RestaurantSettings = {
   allowManualKeyIn: false,
   staffingMode: "lean_crew",
   supplierBin: "001234567-0101",
+  wifiSsid: "Saffron_Guest",
+  wifiPassword: "platebeam2026",
 };
 
 export const INITIAL_POS_TERMINALS: PosTerminal[] = [
@@ -131,6 +133,8 @@ export const MENU_ITEMS: MenuItem[] = [
     priceBdt: 480,
     prepMinutes: 7,
     available: true,
+    isVeg: true,
+    spiceLevel: "mild",
     station: "grill",
     course: "starter",
     allergenTags: ["Dairy", "Nuts"],
@@ -236,6 +240,8 @@ export const MENU_ITEMS: MenuItem[] = [
     priceBdt: 260,
     prepMinutes: 6,
     available: true,
+    isVeg: true,
+    spiceLevel: "mild",
     station: "mains",
     course: "starter",
     allergenTags: ["Gluten", "Dairy"],
@@ -262,8 +268,11 @@ export const MENU_ITEMS: MenuItem[] = [
     description: "Crushed garden mint, saffron syrup, sparkling lime.",
     category: "Beverages",
     priceBdt: 300,
+    promoPriceBdt: 240,
     prepMinutes: 3,
     available: true,
+    isVeg: true,
+    spiceLevel: "mild",
     station: "bar_well",
     course: "beverage",
     allergenTags: [],
@@ -302,6 +311,8 @@ export const MENU_ITEMS: MenuItem[] = [
     priceBdt: 490,
     prepMinutes: 5,
     available: true,
+    isVeg: true,
+    spiceLevel: "mild",
     station: "dessert",
     course: "dessert",
     allergenTags: ["Dairy", "Eggs", "Gluten"],
@@ -356,6 +367,7 @@ export const INITIAL_STATE: PlateBeamState = {
   cashMovements: [],
   zReports: [],
   auditLogs: [],
+  guestReviews: [],
 };
 
 const BDT_PER_USD = 120;

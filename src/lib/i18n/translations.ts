@@ -207,6 +207,27 @@ export interface TranslationDict {
     total: string;
     paidSoFar: string;
     remainingDue: string;
+    searchPlaceholder: string;
+    vegOnly: string;
+    nutFree: string;
+    chefsDeal: string;
+    liveKitchenStatus: string;
+    estWait: string;
+    guestWifi: string;
+    copyPassword: string;
+    copiedPassword: string;
+    viewReceipt: string;
+    rateExperience: string;
+    reviewThanks: string;
+    reviewRecovery: string;
+    sessionRotatedTitle: string;
+    sessionRotatedDesc: string;
+    rescanQr: string;
+    tabMenu: string;
+    tabCart: string;
+    tabStatus: string;
+    tabHelp: string;
+    tabBill: string;
   };
   kitchen: {
     title: string;
@@ -475,6 +496,27 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       total: "Total",
       paidSoFar: "Paid So Far",
       remainingDue: "Remaining Due",
+      searchPlaceholder: "Search dishes...",
+      vegOnly: "Veg Only",
+      nutFree: "Nut-Free",
+      chefsDeal: "Chef's Deal",
+      liveKitchenStatus: "Live Kitchen Status",
+      estWait: "Est. Prep",
+      guestWifi: "Guest Wi-Fi",
+      copyPassword: "Copy Password",
+      copiedPassword: "Copied",
+      viewReceipt: "View Receipt",
+      rateExperience: "Rate your dining experience",
+      reviewThanks: "Thank you for your feedback!",
+      reviewRecovery: "Floor manager has been alerted for immediate follow-up.",
+      sessionRotatedTitle: "Table Session Updated",
+      sessionRotatedDesc: "For table security, this session code has been rotated. Re-scan the table QR or enter the new Join Code.",
+      rescanQr: "Enter New Join Code",
+      tabMenu: "Menu",
+      tabCart: "Cart",
+      tabStatus: "Status",
+      tabHelp: "Help",
+      tabBill: "Bill",
     },
     kitchen: {
       title: "Kitchen & Bar Display",
@@ -740,6 +782,27 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       total: "সর্বমোট",
       paidSoFar: "পরিশোধিত",
       remainingDue: "বাকি আছে",
+      searchPlaceholder: "খাবার খুঁজুন...",
+      vegOnly: "শুধু ভেজ",
+      nutFree: "বাদাম মুক্ত",
+      chefsDeal: "শেফ স্পেশাল",
+      liveKitchenStatus: "লাইভ কিচেন স্ট্যাটাস",
+      estWait: "সম্ভাব্য সময়",
+      guestWifi: "গেস্ট ওয়াই-ফাই",
+      copyPassword: "পাসওয়ার্ড কপি",
+      copiedPassword: "কপি হয়েছে",
+      viewReceipt: "রসিদ দেখুন",
+      rateExperience: "আপনার অভিজ্ঞতা রেট করুন",
+      reviewThanks: "আপনার মতামতের জন্য ধন্যবাদ!",
+      reviewRecovery: "তাৎক্ষণিক সহায়তার জন্য ফ্লোর ম্যানেজারকে জানানো হয়েছে।",
+      sessionRotatedTitle: "টেবিল সেশন আপডেট হয়েছে",
+      sessionRotatedDesc: "নিরাপত্তার জন্য এই টেবিলের সেশন কোড পরিবর্তন করা হয়েছে। নতুন জয়েন কোড দিন।",
+      rescanQr: "নতুন কোড দিন",
+      tabMenu: "মেনু",
+      tabCart: "কার্ট",
+      tabStatus: "অবস্থা",
+      tabHelp: "সহায়তা",
+      tabBill: "বিল",
     },
     kitchen: {
       title: "কিচেন ও বার ডিসপ্লে",

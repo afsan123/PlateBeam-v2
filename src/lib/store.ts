@@ -9,6 +9,7 @@ import type {
   DaypartSchedule,
   DiningTable,
   GroupCartItem,
+  GuestReview,
   IngredientItem,
   ItemAllocation,
   KitchenStation,
@@ -52,6 +53,7 @@ import {
   mapCashMovementRow,
   mapDaypartRow,
   mapGroupCartRow,
+  mapGuestReviewRow,
   mapIngredientRow,
   mapMenuItemRow,
   mapNotificationRow,
@@ -118,6 +120,7 @@ function readLocalState(): PlateBeamState {
       cashMovements: parsed.cashMovements ?? [],
       zReports: parsed.zReports ?? [],
       auditLogs: parsed.auditLogs ?? [],
+      guestReviews: parsed.guestReviews ?? [],
     };
   } catch {
     return INITIAL_STATE;
@@ -355,6 +358,7 @@ export function usePlateBeamStore() {
       zRes,
       auditRes,
       posRes,
+      reviewsRes,
     ] = await Promise.all([
       sb.from("restaurant_settings").select("*").eq("id", 1).maybeSingle(),
       sb.from("dining_tables").select("*").order("table_number"),
@@ -375,6 +379,7 @@ export function usePlateBeamStore() {
       sb.from("z_reports").select("*").order("sequential_z_number", { ascending: false }).limit(30),
       sb.from("audit_logs").select("*").order("occurred_at", { ascending: false }).limit(200),
       sb.from("pos_terminals").select("*").order("id"),
+      sb.from("guest_reviews").select("*").order("created_at", { ascending: false }).limit(50),
     ]);
 
     commit((prev) => {
@@ -470,6 +475,9 @@ export function usePlateBeamStore() {
         auditLogs: auditRes.data
           ? auditRes.data.map((r) => mapAuditRow(r as Record<string, unknown>))
           : prev.auditLogs,
+        guestReviews: reviewsRes.data
+          ? reviewsRes.data.map((r) => mapGuestReviewRow(r as Record<string, unknown>))
+          : prev.guestReviews,
       };
     });
   }, [commit]);
@@ -3652,6 +3660,83 @@ export function usePlateBeamStore() {
     [refreshQueueMetrics]
   );
 
+  const submitGuestReview = useCallback(
+    (tableNumber: number, rating: number, comment?: string): GuestReview => {
+      const table = stateRef.current.tables.find((t) => t.tableNumber === tableNumber);
+      const review: GuestReview = {
+        id: uid(),
+        tableNumber,
+        sessionId: table?.activeSessionId ?? null,
+        rating: Math.min(5, Math.max(1, Math.round(rating))),
+        comment: comment?.trim() || null,
+        routedTo: rating >= 4 ? "google_reviews" : "manager_recovery",
+        resolved: rating >= 4,
+        createdAt: new Date().toISOString(),
+      };
+
+      let createdNotif: StaffNotification | null = null;
+      commit((prev) => {
+        let notifications = prev.notifications;
+        if (review.routedTo === "manager_recovery") {
+          const notifRes = appendNotification(
+            prev.notifications,
+            "waiter_call",
+            tableNumber,
+            `URGENT Service Recovery: Table ${String(tableNumber).padStart(2, "0")} rated ${review.rating}★${review.comment ? ` — "${review.comment}"` : ""}`
+          );
+          notifications = notifRes.notifications;
+          createdNotif = notifRes.created;
+        }
+        return {
+          ...prev,
+          guestReviews: [review, ...prev.guestReviews].slice(0, 100),
+          notifications,
+        };
+      });
+
+      const packets: Array<Omit<SyncPacket, "sequence" | "attempts" | "status" | "createdAt">> = [
+        {
+          id: uid(),
+          entityType: "guest_reviews",
+          entityId: review.id,
+          operation: "upsert",
+          conflictTarget: "id",
+          payload: {
+            id: review.id,
+            table_number: review.tableNumber,
+            session_id: review.sessionId,
+            rating: review.rating,
+            comment: review.comment,
+            routed_to: review.routedTo,
+            resolved: review.resolved,
+            idempotency_key: makeIdempotencyKey("guest_reviews", review.id),
+            created_at: review.createdAt,
+          },
+        },
+      ];
+      if (createdNotif) {
+        const n = createdNotif as StaffNotification;
+        packets.push({
+          id: uid(),
+          entityType: "staff_notifications",
+          entityId: n.id,
+          operation: "insert",
+          payload: {
+            id: n.id,
+            type: n.type,
+            table_number: n.tableNumber,
+            message: n.message,
+            read: n.read,
+            created_at: n.createdAt,
+          },
+        });
+      }
+      enqueueAndFlush(packets);
+      return review;
+    },
+    [commit, enqueueAndFlush]
+  );
+
   return {
     state,
     hydrated,
@@ -3661,6 +3746,7 @@ export function usePlateBeamStore() {
     conflictPackets,
     retrySnfSync: runFlush,
     dismissSnfConflict,
+    submitGuestReview,
     checkInTable,
     addToGroupCart,
     adjustGroupCartQty,

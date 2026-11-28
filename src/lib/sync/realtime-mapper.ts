@@ -5,6 +5,7 @@ import type {
   DaypartSchedule,
   DiningTable,
   GroupCartItem,
+  GuestReview,
   IngredientItem,
   MenuItem,
   Order,
@@ -33,6 +34,9 @@ export function mapSettingsRow(row: Record<string, unknown>): RestaurantSettings
     allowManualKeyIn: Boolean(row.allow_manual_key_in ?? false),
     staffingMode: (row.staffing_mode as RestaurantSettings["staffingMode"]) ?? "lean_crew",
     supplierBin: (row.supplier_bin as string | undefined) ?? "001234567-0101",
+    wifiSsid: (row.wifi_ssid as string | undefined) ?? "Saffron_Guest",
+    wifiPassword: (row.wifi_password as string | undefined) ?? "platebeam2026",
+    googleReviewUrl: (row.google_review_url as string | undefined) ?? undefined,
   };
 }
 
@@ -108,8 +112,12 @@ export function mapMenuItemRow(row: Record<string, unknown>, prev?: MenuItem): M
     description: String(row.description ?? prev?.description ?? ""),
     category: (row.category as MenuItem["category"]) ?? prev?.category ?? "Mains",
     priceBdt: Number(row.price_bdt ?? prev?.priceBdt ?? 0),
+    promoPriceBdt:
+      row.promo_price_bdt != null ? Number(row.promo_price_bdt) : prev?.promoPriceBdt ?? null,
     prepMinutes: Number(row.prep_minutes ?? prev?.prepMinutes ?? 12),
     available: Boolean(row.available ?? true),
+    isVeg: row.is_veg !== undefined ? Boolean(row.is_veg) : prev?.isVeg ?? false,
+    spiceLevel: (row.spice_level as MenuItem["spiceLevel"]) ?? prev?.spiceLevel ?? "mild",
     station: (row.station as MenuItem["station"]) ?? prev?.station ?? "mains",
     course: (row.course as MenuItem["course"]) ?? prev?.course ?? "main",
     allergenTags: Array.isArray(row.allergen_tags)
@@ -322,5 +330,18 @@ export function mapAuditRow(row: Record<string, unknown>): AuditLogEntry {
     reasonCode: (row.reason_code as string | null) ?? null,
     note: (row.note as string | null) ?? null,
     occurredAt: String(row.occurred_at ?? new Date().toISOString()),
+  };
+}
+
+export function mapGuestReviewRow(row: Record<string, unknown>): GuestReview {
+  return {
+    id: String(row.id),
+    tableNumber: Number(row.table_number),
+    sessionId: (row.session_id as string | null) ?? null,
+    rating: Number(row.rating ?? 5),
+    comment: (row.comment as string | null) ?? null,
+    routedTo: (row.routed_to as GuestReview["routedTo"]) ?? "google_reviews",
+    resolved: Boolean(row.resolved ?? true),
+    createdAt: String(row.created_at ?? new Date().toISOString()),
   };
 }
