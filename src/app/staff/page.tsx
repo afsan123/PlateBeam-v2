@@ -105,9 +105,10 @@ export default function StaffDashboardPage() {
     fetch("/api/auth/pin")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.authenticated && data.session) {
-          const r = data.session.role as StaffRole;
-          setSessionUser({ name: data.session.name, role: r });
+        const sess = data?.session ?? data?.user;
+        if (data?.authenticated && sess) {
+          const r = sess.role as StaffRole;
+          setSessionUser({ name: sess.name, role: r });
           if (r === "manager" || r === "owner") setRoleLens("all");
           else if (r === "host" || r === "waiter" || r === "runner" || r === "busser" || r === "cashier") {
             setRoleLens(r);

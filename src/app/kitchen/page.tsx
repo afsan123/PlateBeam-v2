@@ -88,6 +88,7 @@ export default function KitchenKdsPage() {
     () =>
       state.orders.filter(
         (o) =>
+          o.status !== "ready" &&
           o.status !== "served" &&
           o.courseStatus !== "held" &&
           o.items.some(
